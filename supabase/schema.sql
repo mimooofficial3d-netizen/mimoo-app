@@ -74,6 +74,15 @@ create policy "members read shipments" on public.shipments for select to authent
 drop policy if exists "members read sync" on public.sync_runs;
 create policy "members read sync" on public.sync_runs for select to authenticated using (public.is_member());
 
+-- Let the app (signed-in members) and the sync function reach these tables.
+-- The policies above still decide who sees what.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select on public.members, public.orders, public.products, public.shipments, public.sync_runs to authenticated;
+grant all on public.members, public.docs, public.orders, public.products, public.shipments, public.sync_runs to service_role;
+grant usage, select on all sequences in schema public to service_role;
+grant execute on function public.is_member() to authenticated;
+
 -- Live updates between your phone and laptop.
 do $$ begin
   alter publication supabase_realtime add table public.docs;
