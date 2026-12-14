@@ -88,8 +88,10 @@ input,select{background:var(--input-bg);border:1px solid var(--line);border-radi
   <p id="lmsg">we’ll email you a 6-digit code. only emails added to the app can get in.</p>
   <label id="lemailw" style="font-weight:800;font-size:14px;display:grid;gap:4px">email<input id="lemail" type="email" autocomplete="email" required></label>
   <label id="lcodew" style="font-weight:800;font-size:14px;display:none;gap:4px">code from the email<input id="lcode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+  <label id="lpassw" style="font-weight:800;font-size:14px;display:none;gap:4px">password<input id="lpass" type="password" autocomplete="current-password"></label>
   <div class="err" id="lerr" role="alert"></div>
   <button id="lbtn" style="background:var(--text);color:var(--bg)">send code</button>
+  <button type="button" id="lmode" style="border:0;background:none;color:var(--dim);font-weight:700;min-height:36px">use a password instead</button>
 </form></div>
 
 <aside id="side" aria-label="menu">
@@ -732,12 +734,19 @@ $('#refresh').addEventListener('click',sync);
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.k==='since')setTimeout(sync,800)});
 
 /* ---------- sign in ---------- */
-let lemail='';
+let lemail='',pwMode=false;
+$('#lmode').addEventListener('click',()=>{pwMode=!pwMode;lemail='';$('#lerr').textContent='';
+  $('#lemailw').style.display='grid';$('#lcodew').style.display='none';$('#lpassw').style.display=pwMode?'grid':'none';
+  $('#lbtn').textContent=pwMode?'sign in':'send code';$('#lmode').textContent=pwMode?'email me a code instead':'use a password instead';
+  $('#lmsg').textContent=pwMode?'sign in with the email and password set for you in supabase.':'we’ll email you a 6-digit code. only emails added to the app can get in.'});
 function showLogin(msg){$('#login').classList.add('on');if(msg)$('#lmsg').textContent=msg}
 $('#lform').addEventListener('submit',async e=>{
   e.preventDefault();$('#lerr').textContent='';const b=$('#lbtn');b.disabled=true;
   try{
-    if(!lemail){
+    if(pwMode){
+      const {error}=await S.sb.auth.signInWithPassword({email:$('#lemail').value.trim().toLowerCase(),password:$('#lpass').value});
+      if(error)throw error;
+    }else if(!lemail){
       lemail=$('#lemail').value.trim().toLowerCase();
       const {error}=await S.sb.auth.signInWithOtp({email:lemail,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
       if(error)throw error;
