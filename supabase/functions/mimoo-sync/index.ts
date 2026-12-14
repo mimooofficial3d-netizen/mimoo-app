@@ -1,0 +1,173 @@
+// mimoo-sync — copies Avara's mimoo orders from Shopify, and each parcel's status and charge
+// from Shipmozo, into the database. The app calls it when it opens and when you press refresh.
+//
+// Secrets (Supabase → Edge Functions → Secrets):
+//   SHOPIFY_STORE           e.g. avara-aesthetic.myshopify.com
+//   SHOPIFY_CLIENT_ID       from the app you create in Shopify's Dev Dashboard
+//   SHOPIFY_CLIENT_SECRET   (same place)
+//   — or, if Avara already has an older custom app: SHOPIFY_ADMIN_TOKEN (shpat_…)
+//   SHIPMOZO_PUBLIC_KEY     Shipmozo panel → Profile → API keys
+//   SHIPMOZO_PRIVATE_KEY
+//   SHIPMOZO_ORDER_PREFIX   the part Shipmozo puts before the Shopify number, e.g. 29233XT
+// Optional: SHOPIFY_API_VERSION (default 2026-10), MIMOO_VENDOR (default mimoo)
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const env = (k: string, d = "") => Deno.env.get(k) ?? d;
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const STORE = env("SHOPIFY_STORE").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+const API = env("SHOPIFY_API_VERSION", "2026-10");
+const VENDOR = env("MIMOO_VENDOR", "mimoo").toLowerCase();
+const SM_BASE = env("SHIPMOZO_BASE", "https://shipping-api.com/app/api/v1");
+
+let cachedToken: { token: string; until: number } | null = null;
+async function shopifyToken(): Promise<string> {
+  const fixed = env("SHOPIFY_ADMIN_TOKEN");
+  if (fixed) return fixed;
+  if (cachedToken && cachedToken.until > Date.now()) return cachedToken.token;
+  const r = await fetch(`https://${STORE}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: env("SHOPIFY_CLIENT_ID"),
+      client_secret: env("SHOPIFY_CLIENT_SECRET"),
+      grant_type: "client_credentials",
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error("Shopify sign-in failed: " + (j.error_description || j.error || r.status));
+  cachedToken = { token: j.access_token, until: Date.now() + ((j.expires_in || 86400) - 600) * 1000 };
+  return cachedToken.token;
+}
+
+async function gql(query: string, variables: Record<string, unknown>) {
+  const r = await fetch(`https://${STORE}/admin/api/${API}/graphql.json`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": await shopifyToken() },
+    body: JSON.stringify({ query, variables }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.data) throw new Error("Shopify: " + ((j.errors && (j.errors[0]?.message || j.errors)) || r.status));
+  return j.data;
+}
+
+const ORDERS = `query($after:String,$q:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true, query:$q){
+  nodes{ id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
+    subtotalPriceSet{ shopMoney{ amount } } totalShippingPriceSet{ shopMoney{ amount } }
+    shippingAddress{ name city }
+    lineItems(first:30){ nodes{ id title variantTitle quantity discountedTotalSet{ shopMoney{ amount } } customAttributes{ key value } product{ id vendor } } } }
+  pageInfo{ hasNextPage endCursor } } }`;
+const PRODUCTS = `query($after:String,$q:String){ products(first:100, after:$after, query:$q){
+  nodes{ id title status priceRangeV2{ minVariantPrice{ amount } } } pageInfo{ hasNextPage endCursor } } }`;
+
+const tail = (g: string) => String(g || "").split("/").pop() || "";
+
+// Shipmozo: pick a value from its answer under any of several key names, at any depth.
+function pick(obj: unknown, keys: string[]): unknown {
+  let found: unknown = undefined;
+  const walk = (o: unknown) => {
+    if (found !== undefined || !o || typeof o !== "object") return;
+    for (const k of keys) {
+      const v = (o as Record<string, unknown>)[k];
+      if (v !== undefined && v !== null && v !== "") { found = v; return; }
+    }
+    for (const v of Object.values(o as Record<string, unknown>)) if (v && typeof v === "object" && !Array.isArray(v)) walk(v);
+  };
+  walk(obj);
+  return found;
+}
+async function shipmozo(path: string) {
+  const r = await fetch(`${SM_BASE}/${path}`, {
+    headers: { "public-key": env("SHIPMOZO_PUBLIC_KEY"), "private-key": env("SHIPMOZO_PRIVATE_KEY"), Accept: "application/json" },
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || String(j.result ?? "1") === "0") return null;
+  return j.data ?? j;
+}
+const FINAL = /DELIVERED|RTO_DELIVERED|CANCEL/i;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+
+  // Only members of the app may run a sync.
+  const url = env("SUPABASE_URL"), service = env("SUPABASE_SERVICE_ROLE_KEY");
+  const authed = createClient(url, env("SUPABASE_ANON_KEY"), { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
+  const { data: u } = await authed.auth.getUser();
+  const email = u?.user?.email?.toLowerCase();
+  const db = createClient(url, service);
+  if (!email) return json({ error: "sign in first" }, 401);
+  const { data: m } = await db.from("members").select("email").ilike("email", email).maybeSingle();
+  if (!m) return json({ error: "this email is not a member of the app" }, 403);
+
+  const out = { orders: 0, products: 0, shipments: 0, shipmozo: "", shopify: "" };
+  try {
+    const { data: s } = await db.from("docs").select("data").eq("coll", "settings").eq("id", "main").maybeSingle();
+    const since = (s?.data as Record<string, string>)?.since || "2026-12-01";
+
+    // --- Shopify orders that contain mimoo items ---
+    if (!STORE) throw new Error("SHOPIFY_STORE secret is missing");
+    let after: string | null = null, pages = 0;
+    const rows: Record<string, unknown>[] = [];
+    do {
+      const d = await gql(ORDERS, { after, q: `created_at:>=${since}` });
+      for (const o of d.orders.nodes) {
+        const mim = (o.lineItems?.nodes || []).some((li: { product?: { vendor?: string } }) => String(li.product?.vendor || "").toLowerCase() === VENDOR);
+        if (mim) rows.push({ id: tail(o.id), name: o.name, created_at: o.createdAt, data: o, synced_at: new Date().toISOString() });
+      }
+      after = d.orders.pageInfo.hasNextPage ? d.orders.pageInfo.endCursor : null;
+    } while (after && ++pages < 40);
+    if (rows.length) { const { error } = await db.from("orders").upsert(rows); if (error) throw error; }
+    out.orders = rows.length;
+
+    after = null; pages = 0;
+    const prods: Record<string, unknown>[] = [];
+    do {
+      const d = await gql(PRODUCTS, { after, q: `vendor:${VENDOR}` });
+      for (const p of d.products.nodes) prods.push({ id: tail(p.id), data: p, synced_at: new Date().toISOString() });
+      after = d.products.pageInfo.hasNextPage ? d.products.pageInfo.endCursor : null;
+    } while (after && ++pages < 10);
+    if (prods.length) { const { error } = await db.from("products").upsert(prods); if (error) throw error; }
+    out.products = prods.length;
+    out.shopify = "ok";
+
+    // --- Shipmozo: status and charge for each order not yet finished ---
+    if (env("SHIPMOZO_PUBLIC_KEY") && env("SHIPMOZO_PRIVATE_KEY")) {
+      const prefix = env("SHIPMOZO_ORDER_PREFIX");
+      const { data: known } = await db.from("shipments").select("ref,status,charge");
+      const done = new Map((known || []).map((k) => [k.ref, k]));
+      const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || k.charge == null; }).slice(0, 60);
+      const ships: Record<string, unknown>[] = [];
+      for (const r of todo) {
+        const num = String(r.name).replace("#", "");
+        const d = prefix ? await shipmozo(`get-order-detail/${prefix}${num}`) : null;
+        if (!d) continue;
+        const charge = Number(pick(d, ["total_charges", "total_charge", "shipping_charges", "shipping_charge", "freight_charges", "freight_charge", "charged_amount", "billed_amount", "charges"]));
+        ships.push({
+          ref: r.name,
+          status: String(pick(d, ["shipment_status", "current_status", "order_status", "status"]) || ""),
+          awb: String(pick(d, ["awb_number", "awb"]) || ""),
+          charge: isFinite(charge) && charge > 0 ? charge : null,
+          data: d,
+          synced_at: new Date().toISOString(),
+        });
+      }
+      if (ships.length) { const { error } = await db.from("shipments").upsert(ships); if (error) throw error; }
+      out.shipments = ships.length;
+      out.shipmozo = prefix ? "ok" : "SHIPMOZO_ORDER_PREFIX secret is missing";
+    } else out.shipmozo = "Shipmozo keys not set";
+
+    await db.from("sync_runs").insert({ ok: true, note: JSON.stringify(out) });
+    return json(out);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await db.from("sync_runs").insert({ ok: false, note: msg });
+    return json({ ...out, error: msg }, 500);
+  }
+});

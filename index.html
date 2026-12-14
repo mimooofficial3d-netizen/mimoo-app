@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" id="themeColor" content="#FFF3DC">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="mimoo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>mimoo print studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('mimoo-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{--bg:#FFF3DC;--panel:#ffffff;--panel2:#fff9ee;--line:#ecd9bd;--text:#3A2430;--dim:#8a6f7c;--input-bg:#fff7ea;--grid:rgba(58,36,48,.045);
+  --daisy:#FFD45E;--berry:#FF7A9C;--peach:#FF9B54;--mint:#8FD9BE;--blue:#6C8BFF;--teal:#3BB5A8;
+  --card:var(--panel);--ink:var(--text);--soft:var(--dim);--tint:#fbe9cc;--sbw:236px;color-scheme:light}
+html[data-theme=dark]{--bg:#1b1317;--panel:#251a20;--panel2:#20161b;--line:#3b2b33;--text:#FFF3DC;--dim:#bfa6b3;--input-bg:#1a1216;--grid:rgba(255,243,220,.03);--tint:#2e2128;color-scheme:dark}
+@media (prefers-color-scheme:dark){html:not([data-theme=light]){--bg:#1b1317;--panel:#251a20;--panel2:#20161b;--line:#3b2b33;--text:#FFF3DC;--dim:#bfa6b3;--input-bg:#1a1216;--grid:rgba(255,243,220,.03);--tint:#2e2128;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700}
+button:hover{border-color:var(--text)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{background:var(--input-bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;font-size:16px;width:100%}
+.muted{color:var(--dim)}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* shell: sidebar on laptops, sticky app bar, bottom bar on phones — same layout as Thread Tribe */
+#side{display:none}
+@media(min-width:1024px){
+  #side{display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;width:var(--sbw);background:var(--panel);border-right:1px solid var(--line);z-index:950}
+  .shell{margin-left:var(--sbw)}#bottom{display:none!important}body{padding-bottom:24px}
+}
+.sb-brand{padding:20px 20px 14px;border-bottom:1px solid var(--line)}
+.sb-brand small{display:block;font-size:12px;color:var(--dim);font-weight:700;margin-top:4px}
+.logo{display:inline-flex;align-items:center;font:700 34px/1 Fredoka,sans-serif;letter-spacing:-.02em}
+.logo span:nth-child(1){color:var(--berry)}.logo span:nth-child(2){color:var(--peach)}.logo span:nth-child(3){color:var(--teal)}.logo span:nth-child(4){color:var(--blue)}
+.logo svg{width:.86em;height:.86em;margin-left:1px}
+.sb-nav{padding:10px;display:grid;gap:2px;overflow-y:auto}
+.sb-nav a,#bottom a{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:700;border-radius:10px}
+.sb-nav a{padding:10px 12px;min-height:44px}
+.sb-nav a:hover{background:var(--tint)}
+.sb-nav a[aria-current=page]{background:var(--text);color:var(--bg)}
+.sb-nav svg,#bottom svg{width:20px;height:20px;flex:none}
+.sb-foot{margin-top:auto;padding:12px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);display:grid;gap:8px}
+.sb-foot button{min-height:38px;font-size:14px}
+#appbar{position:sticky;top:0;z-index:900;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) max(4vw,14px) 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#appbar .logo{font-size:26px}
+@media(min-width:1024px){#appbar .logo{display:none}}
+#appbar h1{font-size:22px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){#appbar{flex-wrap:nowrap;gap:8px}#appbar .logo{font-size:22px}#appbar h1{font-size:17px}#stext{display:none}#appbar button{padding:6px 10px}}
+.save{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim);font-weight:700;white-space:nowrap}
+.save i{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.save i.saving{background:var(--peach)}.save i.err{background:var(--berry)}
+#appbar button{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;flex:none}
+#syncline{font-size:13px;color:var(--dim);padding:8px max(4vw,14px) 0;display:flex;align-items:center;gap:8px}
+#syncline .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+#syncline .dot.ok{background:var(--teal)}#syncline .dot.err{background:var(--berry)}#syncline .dot.load{background:var(--daisy);animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+#bottom{position:fixed;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#bottom a{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;min-height:52px;justify-content:center;color:var(--dim)}
+#bottom a[aria-current=page]{color:var(--text)}
+#bottom a[aria-current=page] svg{background:var(--daisy);border-radius:999px;padding:3px 12px;width:44px;height:26px;color:#3A2430}
+.enter{animation:enter .18s ease-out}@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* sign in */
+#login{position:fixed;inset:0;z-index:2000;background:var(--bg);display:none;place-items:center;padding:20px}
+#login.on{display:grid}
+.lcard{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px;display:grid;gap:14px}
+.lcard h2{font-size:26px}.lcard p{margin:0;color:var(--dim);font-size:15px}
+.lcard .err{color:#c2335a;font-weight:700;font-size:14px}
+</style>
+</head>
+<body>
+<div id="login" role="dialog" aria-modal="true" aria-labelledby="ltitle"><form class="lcard" id="lform">
+  <div class="logo" aria-label="mimoo"><span>m</span><span>i</span><span>m</span><span>o</span><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#3A2430" stroke-width="2"><ellipse cx="20" cy="8" rx="6" ry="8"/><ellipse cx="20" cy="32" rx="6" ry="8"/><ellipse cx="8" cy="20" rx="8" ry="6"/><ellipse cx="32" cy="20" rx="8" ry="6"/><ellipse cx="11.5" cy="11.5" rx="6" ry="7.5" transform="rotate(-45 11.5 11.5)"/><ellipse cx="28.5" cy="28.5" rx="6" ry="7.5" transform="rotate(-45 28.5 28.5)"/><ellipse cx="28.5" cy="11.5" rx="6" ry="7.5" transform="rotate(45 28.5 11.5)"/><ellipse cx="11.5" cy="28.5" rx="6" ry="7.5" transform="rotate(45 11.5 28.5)"/></g><circle cx="20" cy="20" r="8" fill="#FFD45E" stroke="#3A2430" stroke-width="2"/><circle cx="17" cy="19" r="1.2" fill="#3A2430"/><circle cx="23" cy="19" r="1.2" fill="#3A2430"/><path d="M17 22.5q3 2.5 6 0" fill="none" stroke="#3A2430" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+  <h2 id="ltitle">sign in to the print studio</h2>
+  <p id="lmsg">we’ll email you a 6-digit code. only emails added to the app can get in.</p>
+  <label id="lemailw" style="font-weight:800;font-size:14px;display:grid;gap:4px">email<input id="lemail" type="email" autocomplete="email" required></label>
+  <label id="lcodew" style="font-weight:800;font-size:14px;display:none;gap:4px">code from the email<input id="lcode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+  <div class="err" id="lerr" role="alert"></div>
+  <button id="lbtn" style="background:var(--text);color:var(--bg)">send code</button>
+</form></div>
+
+<aside id="side" aria-label="menu">
+  <div class="sb-brand"><div class="logo" aria-label="mimoo"><span>m</span><span>i</span><span>m</span><span>o</span><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#3A2430" stroke-width="2"><ellipse cx="20" cy="8" rx="6" ry="8"/><ellipse cx="20" cy="32" rx="6" ry="8"/><ellipse cx="8" cy="20" rx="8" ry="6"/><ellipse cx="32" cy="20" rx="8" ry="6"/><ellipse cx="11.5" cy="11.5" rx="6" ry="7.5" transform="rotate(-45 11.5 11.5)"/><ellipse cx="28.5" cy="28.5" rx="6" ry="7.5" transform="rotate(-45 28.5 28.5)"/><ellipse cx="28.5" cy="11.5" rx="6" ry="7.5" transform="rotate(45 28.5 11.5)"/><ellipse cx="11.5" cy="28.5" rx="6" ry="7.5" transform="rotate(45 11.5 28.5)"/></g><circle cx="20" cy="20" r="8" fill="#FFD45E" stroke="#3A2430" stroke-width="2"/><circle cx="17" cy="19" r="1.2" fill="#3A2430"/><circle cx="23" cy="19" r="1.2" fill="#3A2430"/><path d="M17 22.5q3 2.5 6 0" fill="none" stroke="#3A2430" stroke-width="1.5" stroke-linecap="round"/></svg></div><small>print studio</small></div>
+  <nav class="sb-nav" id="sbnav"><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>print queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>filament &amp; parts</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs &amp; profit</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara payments</span></a></nav>
+  <div class="sb-foot"><span id="who"></span><button id="theme2">switch light / dark</button><button id="signout">sign out</button></div>
+</aside>
+
+<div class="shell">
+<div id="appbar">
+  <div class="logo" aria-label="mimoo"><span>m</span><span>i</span><span>m</span><span>o</span><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#3A2430" stroke-width="2"><ellipse cx="20" cy="8" rx="6" ry="8"/><ellipse cx="20" cy="32" rx="6" ry="8"/><ellipse cx="8" cy="20" rx="8" ry="6"/><ellipse cx="32" cy="20" rx="8" ry="6"/><ellipse cx="11.5" cy="11.5" rx="6" ry="7.5" transform="rotate(-45 11.5 11.5)"/><ellipse cx="28.5" cy="28.5" rx="6" ry="7.5" transform="rotate(-45 28.5 28.5)"/><ellipse cx="28.5" cy="11.5" rx="6" ry="7.5" transform="rotate(45 28.5 11.5)"/><ellipse cx="11.5" cy="28.5" rx="6" ry="7.5" transform="rotate(45 11.5 28.5)"/></g><circle cx="20" cy="20" r="8" fill="#FFD45E" stroke="#3A2430" stroke-width="2"/><circle cx="17" cy="19" r="1.2" fill="#3A2430"/><circle cx="23" cy="19" r="1.2" fill="#3A2430"/><path d="M17 22.5q3 2.5 6 0" fill="none" stroke="#3A2430" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+  <h1 id="ttl">print queue</h1>
+  <span class="save" role="status"><i id="sdot"></i><span id="stext">saved</span></span>
+  <button id="refresh" title="get new orders from shopify and shipmozo">↻ sync</button>
+  <button id="theme" aria-label="switch light or dark"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+</div>
+<div id="syncline" role="status"><span class="dot" id="syncdot"></span><span id="synctext">connecting…</span></div>
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font:600 clamp(24px,3.2vw,32px)/1.1 Fredoka,sans-serif;white-space:nowrap}
+.stat .l{font-size:13px;font-weight:800;color:var(--dim)}.stat .s{font-size:13px;color:var(--dim)}
+.stat:nth-child(1){border-left:6px solid var(--daisy)}.stat:nth-child(2){border-left:6px solid var(--peach)}.stat:nth-child(3){border-left:6px solid var(--teal)}.stat:nth-child(4){border-left:6px solid var(--berry)}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<style>
+/* flat Thread Tribe-style panels */
+.band{padding:16px max(4vw,14px)}.wrap{max-width:1500px;margin:0 auto}
+.panel{border:1px solid var(--line)!important;box-shadow:none!important;border-radius:12px!important;background:var(--panel)!important}
+.job{border:1px solid var(--line)!important;box-shadow:none!important;border-radius:10px!important}
+.col{border:1px solid var(--line);background:var(--panel2)!important;border-radius:12px!important}
+.col h3 i,.pill,.spool,.ring,.ring span,.dsum div{border-width:1px!important}
+.dsum div{border-color:var(--line)!important}
+.spool{background:var(--panel2)!important}
+.qhead h2{font-size:clamp(22px,2.6vw,28px)}
+.ship-in{width:104px;max-width:none;min-height:36px;padding:4px 8px;text-align:right}
+.ship-in.need{border-color:var(--peach);background:color-mix(in srgb,var(--peach) 12%,var(--input-bg))}
+#toast{bottom:calc(96px + env(safe-area-inset-bottom))!important}
+td,th{border-color:var(--line)!important}
+</style>
+<style>
+.view{display:none}.view.on{display:block}
+.board{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:14px;padding-bottom:6px}
+.col{background:var(--tint);border-radius:18px;padding:10px;min-height:180px}
+.col h3{font-size:18px;display:flex;justify-content:space-between;align-items:center;padding:6px 8px 10px}
+.col h3 i{font-style:normal;background:var(--card);border:2px solid var(--line);border-radius:999px;font-size:14px;padding:0 9px}
+.col[data-s=todo] h3{color:light-dark(#9a6b00,var(--daisy))}.col[data-s=printing] h3{color:light-dark(#b8520b,var(--peach))}.col[data-s=printed] h3{color:light-dark(#1f7f5f,var(--mint))}.col[data-s=packed] h3{color:var(--blue)}.col[data-s=shipped] h3{color:var(--teal)}
+.job{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:3px 3px 0 var(--line)}
+.col[data-s=todo] .job{border-left:8px solid var(--daisy)}.col[data-s=printing] .job{border-left:8px solid var(--peach)}.col[data-s=printed] .job{border-left:8px solid var(--mint)}.col[data-s=packed] .job{border-left:8px solid var(--blue)}.col[data-s=shipped] .job{border-left:8px solid var(--teal)}
+.jt{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}.jt b{color:var(--ink);font-size:15px}
+.jn{font-weight:800;line-height:1.25;margin:4px 0 2px}.jn em{font-style:normal;background:var(--daisy);color:#3A2430;border-radius:6px;padding:0 6px}
+.jv,.jm{font-size:13px;color:var(--soft)}
+.cod{color:light-dark(#c2335a,var(--berry));font-weight:800}
+.job details{font-size:13px;margin-top:6px}.job summary{cursor:pointer;font-weight:800;min-height:28px}
+.job ol{margin:4px 0;padding-left:20px}.job a{color:var(--blue);overflow-wrap:anywhere}
+.jb{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.jb button{padding:4px 10px;min-height:38px;font-size:14px}
+.jb .go{margin-left:auto;background:var(--ink);color:var(--bg)}
+.jb .bad{border-color:var(--berry);color:light-dark(#c2335a,var(--berry))}
+.empty{font-size:14px;color:var(--soft);padding:8px}
+.qhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.qhead h2{font-size:clamp(26px,3vw,34px)}
+</style>
+<main>
+<section class="band view" id="v-queue" style="padding-top:12px"><div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="qhead" style="margin-top:18px"><h2>tickets</h2><span class="muted" id="qsub"></span></div>
+  <div class="scroll"><div class="board" id="board"></div></div>
+</div></section>
+
+<style>
+.grid2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;box-shadow:4px 4px 0 var(--line)}
+.panel h2{font-size:24px;margin-bottom:4px}
+.spools{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:12px 0}
+.spool{border:2px solid var(--line);border-radius:14px;padding:12px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;background:var(--bg)}
+.ring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line)}
+.ring span{width:30px;height:30px;border-radius:50%;background:var(--card);border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:800}
+.spool .nm{font-weight:800;line-height:1.2}.spool .nm small{display:block;font-weight:600;color:var(--soft)}
+.spool .row{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.spool .row input{min-height:38px;padding:4px 8px}
+.low{color:light-dark(#c2335a,var(--berry));font-weight:800;font-size:13px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;margin-top:10px}
+.form label{font-size:13px;font-weight:800;display:grid;gap:3px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--soft);font-weight:800;padding:6px}
+td{padding:6px;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+td input{min-height:38px;padding:4px 8px;max-width:110px}
+.x{border-color:transparent;background:none;color:var(--soft);padding:4px 8px;min-height:38px}
+.x[data-armed]{color:light-dark(#c2335a,var(--berry));border-color:var(--berry)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft);font-weight:800}.stack td:empty{display:none}.stack td input{max-width:none}}
+</style>
+<section class="band view" id="v-stock" style="padding-top:12px"><div class="wrap grid2">
+  <div class="panel">
+    <h2>filament spools</h2><div class="muted">grams come off a spool automatically when a job moves to “printed”, using the product’s grams and spool from costs.</div>
+    <div class="spools" id="spools"></div>
+    <form class="form" id="fspool">
+      <label>name<input name="name" placeholder="e.g. daisy yellow" required></label>
+      <label>material<select name="material"><option>PLA</option><option>PLA silk</option><option>PLA matte</option><option>PETG</option><option>TPU</option><option>ABS</option></select></label>
+      <label>colour<input type="color" name="hex" value="#FFD45E"></label>
+      <label>spool g<input name="totalG" type="number" min="0" value="1000"></label>
+      <label>left g<input name="leftG" type="number" min="0" value="1000"></label>
+      <label>₹ per kg<input name="priceKg" type="number" min="0" value="1200"></label>
+      <button>add spool</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>parts &amp; packaging</h2><div class="muted">magnets, keyrings, boxes. parts used per product are set in costs and taken off when printed.</div>
+    <table class="stack" style="margin-top:10px"><thead><tr><th>part</th><th class="n">in stock</th><th class="n">₹ each</th><th class="n">alert at</th><th></th></tr></thead><tbody id="parts"></tbody></table>
+    <form class="form" id="fpart">
+      <label>part<input name="name" placeholder="e.g. keyring" required></label>
+      <label>in stock<input name="qty" type="number" min="0" value="0"></label>
+      <label>₹ each<input name="unitCost" type="number" min="0" step="0.01" value="0"></label>
+      <label>alert at<input name="lowAt" type="number" min="0" value="20"></label>
+      <button>add part</button>
+    </form>
+  </div>
+</div></section>
+
+<style>
+.bars{display:grid;gap:8px;margin-top:12px}
+.bar{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:22px;background:var(--tint);border-radius:999px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--teal);border-radius:999px}
+.bar .t i.neg{background:var(--berry)}.bar b{text-align:right;white-space:nowrap}
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.sets label{font-size:13px;font-weight:800;display:grid;gap:3px}
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:10px}
+.big{font:600 clamp(34px,5vw,46px)/1 Fredoka,sans-serif}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2px 16px;font-size:14px}
+.kv b{text-align:right;white-space:nowrap}
+.pos{color:light-dark(#1f7f5f,var(--mint))}.neg{color:light-dark(#c2335a,var(--berry))}
+@media(max-width:600px){.calc{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) 84px}.bar .t{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band view" id="v-costs" style="padding-top:12px"><div class="wrap" style="display:grid;gap:22px">
+  <div class="panel">
+    <h2>profit per print hour</h2><div class="muted">your printer time is the scarce thing — this is what each product earns for every hour on the bed, after cogs and shipping.</div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="panel">
+    <h2>products</h2><div class="muted">your mimoo products from shopify. fill in grams and print time from bambu studio; prices come from shopify.</div>
+    <div class="scroll"><table class="stack" style="margin-top:10px" id="ptable"></table></div>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h2>new idea calculator</h2><div class="muted">try a product before you list it.</div>
+      <div class="calc">
+        <div class="sets" style="margin:0" id="wif">
+          <label>grams<input type="number" min="0" data-w="g" value="32"></label>
+          <label>print minutes<input type="number" min="0" data-w="m" value="75"></label>
+          <label>parts ₹<input type="number" min="0" step="0.5" data-w="p" value="36"></label>
+          <label>other ₹<input type="number" min="0" step="0.5" data-w="o" value="0"></label>
+          <label>selling price ₹<input type="number" min="0" data-w="price" value="299"></label>
+        </div>
+        <div id="wout" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>settings</h2>
+      <div class="muted" style="font-size:13px">electricity, wattage and filament price are starting guesses — change them to your numbers.</div>
+      <div class="sets" id="sets"></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:22px}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.readout{font:600 clamp(48px,8vw,80px)/1 Fredoka,sans-serif}
+.mt{display:grid;gap:12px;margin-top:10px}
+.m{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.m .t{grid-column:1/-1;height:12px;background:var(--tint);border-radius:999px;overflow:hidden}.m .t i{display:block;height:100%;background:var(--mint)}
+.m .t i.warn{background:var(--peach)}.m .t i.over{background:var(--berry)}
+.m .nm{font-weight:800}.m .nm small{display:block;font-weight:600;color:var(--soft);font-size:13px}
+.m .acts{display:flex;gap:6px}.m .acts button{min-height:38px;padding:4px 10px;font-size:14px}
+.log{list-style:none;margin:10px 0 0;padding:0}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--line) 25%,transparent);font-size:14px}
+.pill{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;border:2px solid var(--line);white-space:nowrap}
+.pill.fail{background:var(--berry);color:#3A2430}.pill.maint{background:var(--mint);color:#3A2430}.pill.note{background:var(--daisy);color:#3A2430}
+.kv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.kv3 div{background:var(--bg);border-radius:12px;padding:10px}.kv3 b{display:block;font:600 24px Fredoka,sans-serif}.kv3 span{font-size:13px;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;display:none;z-index:9;max-width:90vw}
+</style>
+<section class="band view" id="v-printer" style="padding-top:12px"><div class="wrap hero">
+  <div class="panel">
+    <div class="muted" style="font-weight:800">bambu lab p1s · print hours</div>
+    <div class="readout" id="hours">0 h</div>
+    <div class="muted" style="font-size:13px">starting hours (from the printer’s own counter) + every job marked printed + failed prints.</div>
+    <div class="kv3" id="pstats"></div>
+    <h2 style="font-size:22px;margin-top:20px">maintenance</h2>
+    <div class="mt" id="maint"></div>
+    <form class="form" id="fmaint">
+      <label>task<input name="name" placeholder="e.g. replace ptfe tube" required></label>
+      <label>every (h)<input name="every" type="number" min="1" value="100"></label>
+      <button>add task</button>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>print log</h2><div class="muted">failed prints, fixes and notes. a failed print takes its filament off the spool and its time onto the printer.</div>
+    <form class="form" id="flog">
+      <label>type<select name="kind"><option value="fail">failed print</option><option value="maint">maintenance</option><option value="note">note</option></select></label>
+      <label style="grid-column:span 2">what happened<input name="text" placeholder="e.g. spaghetti at layer 40, re-levelled" required></label>
+      <label>grams wasted<input name="grams" type="number" min="0" value="0"></label>
+      <label>minutes lost<input name="minutes" type="number" min="0" value="0"></label>
+      <label>spool<select name="spool" id="logspool"></select></label>
+      <button>add to log</button>
+    </form>
+    <ul class="log" id="log"></ul>
+  </div>
+</div></section>
+<style>
+.dsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:12px 0 16px}
+.dsum div{border:2px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
+.dsum div:first-child{background:var(--daisy);color:#3A2430}
+.dsum b{display:block;font:600 clamp(26px,3.6vw,38px)/1.05 Fredoka,sans-serif;white-space:nowrap}
+.dsum span{font-size:13px;font-weight:700}
+@media(max-width:700px){.dsum{grid-template-columns:minmax(0,1fr)}}
+.dbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.dbar .chip{border-radius:999px;padding:6px 14px;min-height:40px}
+.dbar .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dbar .sp{margin-left:auto}
+#dtable td,#dtable th{white-space:nowrap}#dtable td.it{white-space:normal;min-width:170px;max-width:260px}
+#dtable tfoot td{font-weight:800;border-top:2px solid var(--line)}
+.st{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.st.due{background:var(--daisy);color:#3A2430}.st.pend{background:var(--tint);color:var(--soft)}.st.done{background:var(--mint);color:#3A2430}.st.rto{background:var(--berry);color:#3A2430}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;min-height:40px;cursor:pointer}.chk input{width:22px;height:22px;min-height:0}
+.fees{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}.fees label{font-size:13px;font-weight:800;display:grid;gap:3px}
+</style>
+<section class="band view" id="v-avara" style="padding-top:12px"><div class="wrap">
+  <div class="panel">
+    <div class="qhead"><h2>to collect from avara</h2><span class="muted" id="dnote" role="status"></span></div>
+    <div class="muted">every mimoo order, after shopify’s cut, razorpay’s cut and the shipmozo charge for that parcel. tick an order once avara has paid you for it.</div>
+    <div class="dsum" id="dsum"></div>
+    <div class="dbar" id="dfilter">
+      <button class="chip" data-df="due" aria-pressed="true">due now</button><button class="chip" data-df="pend" aria-pressed="false">waiting</button><button class="chip" data-df="done" aria-pressed="false">settled</button><button class="chip" data-df="all" aria-pressed="false">all</button>
+      <span class="sp"></span><button id="dcopy">copy for whatsapp</button><button id="dsettle">mark all due as settled</button>
+    </div>
+    <div class="scroll"><table class="stack" id="dtable"></table></div>
+    <details style="margin-top:14px"><summary style="font-weight:800;cursor:pointer;min-height:32px">how it’s worked out</summary>
+      <div class="muted" style="font-size:14px;margin-top:6px">sale = the mimoo items in the order plus their share of any shipping the customer paid. shopify’s third-party fee and razorpay’s fee only apply to prepaid orders (cod is a manual payment, so neither charges on it), each plus gst. the shipmozo charge is everything shipmozo’s wallet debited for that order (freight, cod charge, rto, weight disputes) minus anything it refunded. avara also pays for the box (₹5 per mimoo parcel) and printed photos (₹3 each, counted from the photos the customer uploaded), so those come off too. if an order has non-mimoo items too, mimoo gets its share of the shipping by item value. an order is “due” once it’s shipped and paid — prepaid at once, cod once delivered.</div>
+      <div class="fees" id="dfees"></div>
+    </details>
+  </div>
+</div></section>
+</main>
+</div>
+<nav id="bottom" aria-label="screens"><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>stock</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara</span></a></nav>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const inr=n=>(n<0?'−':'')+'₹'+Math.round(Math.abs(n)).toLocaleString('en-IN');
+const inr2=n=>(n<0?'−':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tail=g=>String(g||'').split('/').pop();
+const short=t=>String(t||'').split(/[|\n]/)[0].replace(/[“”"]/g,'').replace(/™/g,'').trim();
+const hm=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h '+(m%60?m%60+'m':''):m+'m'};
+const dateS=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],['packed','packed'],['shipped','shipped']];
+const rank=s=>STAGES.findIndex(x=>x[0]===s);
+const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5};
+const S={settings:{},settle:{},shipfix:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
+const st=()=>({...DEF,...S.settings});
+const prof=pid=>S.profiles[pid]||{};
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',3500)}
+
+/* ---------- saving ---------- */
+const chains={};
+function localApply(coll,id,data){
+  if(coll==='settings'){S.settings=data||{};return}
+  if(!S[coll])S[coll]={};
+  if(data==null)delete S[coll][id];else S[coll][id]=data;
+}
+function put(path,data,mode){
+  if(!S.sb){toast('sign in to save');return Promise.resolve()}
+  const [coll,id]=path.split('/');
+  let body=null;
+  if(mode==='upd')body={...cur(path),...data};else if(mode!=='del')body=data;
+  localApply(coll,id,mode==='del'?null:body);renderAll();saving(1);
+  const run=async()=>{
+    const r=mode==='del'?await S.sb.from('docs').delete().eq('coll',coll).eq('id',id)
+      :await S.sb.from('docs').upsert({coll,id,data:body,updated_at:new Date().toISOString()});
+    if(r.error)throw r.error;
+  };
+  const p=(chains[path]||Promise.resolve()).then(run).then(()=>saving(0)).catch(e=>{saving(-1);toast('could not save — '+((e&&e.message)||'check your connection'))});
+  chains[path]=p;return p;
+}
+function cur(path){const [c,id]=path.split('/');return c==='settings'?S.settings:(S[c]||{})[id]||{}}
+function field(path,k,v){
+  const o=JSON.parse(JSON.stringify(cur(path)));
+  if(k.includes('.')){const [a,b]=k.split('.');o[a]={...(o[a]||{}),[b]:v}}else o[k]=v;
+  if(path==='settings/main'){return put(path,{...st(),...o})}
+  return put(path,o);
+}
+
+/* ---------- money ---------- */
+function cost(p,price){
+  const s=st(),sp=p.spool&&S.spools[p.spool];
+  const perKg=sp&&num(sp.priceKg)?num(sp.priceKg):s.filKg;
+  const fil=num(p.grams)*perKg/1000, pow=num(p.minutes)/60*s.watts/1000*s.kwh;
+  let parts=0;for(const [k,q] of Object.entries(p.parts||{}))parts+=num(q)*num(S.parts[k]&&S.parts[k].unitCost);
+  parts+=num(p.extra)+s.pack;
+  const cogs=fil+pow+parts, profit=price-cogs-s.ship;
+  return {fil,pow,parts,cogs,sug:cogs*s.mult,profit,margin:price?profit/price:0,perH:num(p.minutes)?profit/(num(p.minutes)/60):null};
+}
+
+/* ---------- queue data ---------- */
+function lines(){
+  const out=[];S.lineMap={};
+  for(const o of S.orders){
+    if(o.cancelledAt)continue;
+    for(const li of (o.lineItems&&o.lineItems.nodes)||[]){
+      if(!li.product||String(li.product.vendor).toLowerCase()!=='mimoo')continue;
+      const id=tail(li.id),j=S.jobs[id];
+      const status=(j&&j.status)||(o.displayFulfillmentStatus==='FULFILLED'?'shipped':'todo');
+      const L={id,o,li,status,pid:tail(li.product.id),qty:num(li.quantity)||1};
+      out.push(L);S.lineMap[id]=L;
+    }
+  }
+  return out;
+}
+function hours(){
+  let m=0;for(const j of Object.values(S.jobs))if(j.deducted)m+=num(j.mins);
+  for(const l of Object.values(S.logs))m+=num(l.minutes);
+  return st().baseH+m/60;
+}
+function lows(){
+  const s=st(),out=[];
+  for(const sp of Object.values(S.spools))if(num(sp.leftG)<s.lowG)out.push(sp.name);
+  for(const p of Object.values(S.parts))if(num(p.qty)<=num(p.lowAt))out.push(p.name);
+  return out;
+}
+
+/* ---------- render ---------- */
+function guard(el,fn){
+  const a=document.activeElement;
+  if(a&&el.contains(a)&&/INPUT|SELECT/.test(a.tagName)){el.dataset.dirty=1;return}
+  el.dataset.dirty='';fn();
+}
+function renderStats(L){
+  const s=st(),open=L.filter(x=>rank(x.status)<2);
+  let mins=0,missing=0;for(const x of open){const m=num(prof(x.pid).minutes);if(!m)missing++;mins+=m*x.qty}
+  const units=open.reduce((a,x)=>a+x.qty,0), days=mins/60/(s.daily||20);
+  let rev=0,ords=new Set(),u=0;for(const x of L){rev+=num(x.li.discountedTotalSet&&x.li.discountedTotalSet.shopMoney.amount);ords.add(x.o.name);u+=x.qty}
+  const lw=lows();
+  const tile=(l,b,sub)=>`<div class="stat"><div class="l">${l}</div><b>${b}</b><div class="s">${sub}</div></div>`;
+  $('#stats').innerHTML=
+    tile('to print',units+(units===1?' piece':' pieces'),open.length?esc(new Set(open.map(x=>x.o.name)).size+' orders waiting'):'all caught up')+
+    tile('queue time',hm(mins)||'0m',missing?esc(missing+' job'+(missing>1?'s have':' has')+' no print time yet — add it in costs'):mins?esc('clears in ~'+(days<1?'less than a day':days.toFixed(1)+' days')+' at '+s.daily+' h/day'):'nothing queued')+
+    tile('mimoo sales',inr(rev),esc(ords.size+' orders · '+u+' pieces since '+new Date(s.since).toLocaleDateString('en-IN',{day:'numeric',month:'short'})))+
+    tile('stock alerts',String(lw.length),lw.length?esc(lw.slice(0,3).join(', ')+(lw.length>3?'…':'')+' running low'):'everything stocked');
+}
+function card(L){
+  const p=prof(L.pid),m=num(p.minutes)*L.qty,r=rank(L.status);
+  const attrs=(L.li.customAttributes||[]).filter(a=>!String(a.key).startsWith('_'));
+  const photos=attrs.filter(a=>/^https:\/\//.test(a.value)),notes=attrs.filter(a=>!/^https:\/\//.test(a.value));
+  const pend=/PENDING|PARTIALLY/.test(L.o.displayFinancialStatus||'');
+  return `<article class="job"><div class="jt"><b>${esc(L.o.name)}</b><span>${esc(dateS(L.o.createdAt))}</span></div>
+  <div class="jn">${esc(short(L.li.title))}${L.qty>1?` <em>×${L.qty}</em>`:''}</div>
+  ${L.li.variantTitle?`<div class="jv">${esc(L.li.variantTitle)}</div>`:''}
+  <div class="jm">${esc((L.o.shippingAddress&&L.o.shippingAddress.city)||'')}${pend?' · <span class="cod">payment pending</span>':''}${m?' · '+esc(hm(m)):''}</div>
+  ${notes.map(a=>`<div class="jm"><b>${esc(a.key)}:</b> ${esc(a.value)}</div>`).join('')}
+  ${photos.length?`<details><summary>${photos.length} customer photo${photos.length>1?'s':''}</summary><ol>${photos.map(a=>`<li><a href="${esc(a.value)}" target="_blank" rel="noopener">${esc(a.key)}</a></li>`).join('')}</ol></details>`:''}
+  <div class="jb">${r>0?`<button data-act="mv" data-id="${esc(L.id)}" data-d="-1" aria-label="move back">◀</button>`:''}${L.status==='printing'?`<button class="bad" data-act="fail" data-id="${esc(L.id)}">failed</button>`:''}${r<4?`<button class="go" data-act="mv" data-id="${esc(L.id)}" data-d="1">${STAGES[r+1][1]} ▶</button>`:''}</div></article>`;
+}
+function renderBoard(L){
+  const cancelled=S.orders.filter(o=>o.cancelledAt&&(o.lineItems.nodes||[]).some(li=>li.product&&String(li.product.vendor).toLowerCase()==='mimoo')).length;
+  $('#qsub').textContent=S.sync==='ok'?(L.length?L.length+' mimoo line items':'')+(cancelled?(L.length?' · ':'')+cancelled+' cancelled order'+(cancelled>1?'s':'')+' hidden':''):'';
+  $('#board').innerHTML=STAGES.map(([k,lab])=>{
+    let items=L.filter(x=>x.status===k);
+    if(k==='shipped')items=items.slice(0,12);
+    if(k==='todo')items=items.slice().reverse();
+    const msg=k==='todo'?(S.sync==='ok'?'no mimoo orders waiting since '+esc(st().since)+'. new ones land here when you refresh.':'orders appear here once shopify answers.'):'';
+    return `<div class="col" data-s="${k}"><h3>${lab}<i>${L.filter(x=>x.status===k).length}</i></h3>${items.map(card).join('')||`<div class="empty">${msg}</div>`}</div>`;
+  }).join('');
+}
+function renderStock(){
+  const s=st(),sp=Object.entries(S.spools).sort((a,b)=>num(a[1].leftG)-num(b[1].leftG));
+  $('#spools').innerHTML=sp.map(([id,x])=>{
+    const pct=Math.max(0,Math.min(100,num(x.totalG)?num(x.leftG)/num(x.totalG)*100:0));
+    const hex=/^#[0-9a-f]{6}$/i.test(x.hex)?x.hex:'#cccccc';
+    return `<div class="spool"><div class="ring" style="background:conic-gradient(${hex} ${pct}%,var(--tint) 0)"><span>${Math.round(pct)}%</span></div>
+    <div class="nm">${esc(x.name)}<small>${esc(x.material||'')} · ${esc(num(x.priceKg))} ₹/kg</small>${num(x.leftG)<s.lowG?'<div class="low">running low</div>':''}</div>
+    <div class="row"><label class="muted" style="font-size:13px;font-weight:800">left g</label><input type="number" min="0" value="${esc(num(x.leftG))}" data-path="spools/${esc(id)}" data-k="leftG" aria-label="grams left on ${esc(x.name)}"><span class="muted" style="font-size:13px;white-space:nowrap">/ ${esc(num(x.totalG))}</span><button class="x" data-act="del" data-path="spools/${esc(id)}" aria-label="delete spool">✕</button></div></div>`;
+  }).join('')||'<div class="empty">no spools yet — add the ones on your shelf below.</div>';
+  $('#parts').innerHTML=Object.entries(S.parts).sort((a,b)=>String(a[1].name).localeCompare(b[1].name)).map(([id,x])=>`<tr>
+    <td>${esc(x.name)}${num(x.qty)<=num(x.lowAt)?' <span class="low">low</span>':''}</td>
+    <td class="n"><input type="number" value="${esc(num(x.qty))}" data-path="parts/${esc(id)}" data-k="qty" aria-label="${esc(x.name)} in stock"></td>
+    <td class="n"><input type="number" step="0.01" min="0" value="${esc(num(x.unitCost))}" data-path="parts/${esc(id)}" data-k="unitCost" aria-label="${esc(x.name)} cost each"></td>
+    <td class="n"><input type="number" min="0" value="${esc(num(x.lowAt))}" data-path="parts/${esc(id)}" data-k="lowAt" aria-label="${esc(x.name)} alert level"></td>
+    <td class="n"><button class="x" data-act="del" data-path="parts/${esc(id)}" aria-label="delete part">✕</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">no parts yet.</td></tr>';
+  const opts='<option value="">none</option>'+sp.map(([id,x])=>`<option value="${esc(id)}">${esc(x.name)}</option>`).join('');
+  const ls=$('#logspool');if(document.activeElement!==ls)ls.innerHTML=opts;
+}
+function renderCosts(){
+  const parts=Object.entries(S.parts),spools=Object.entries(S.spools);
+  const rows=S.products.map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
+  guard($('#ptable'),()=>{
+    $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th>${parts.map(([,x])=>`<th class="n">${esc(x.name)}</th>`).join('')}<th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
+    (rows.map(r=>`<tr><td><b>${esc(short(r.p.title))}</b></td>
+      <td class="n"><input type="number" min="0" value="${esc(r.pr.grams??'')}" data-path="profiles/${esc(r.id)}" data-k="grams" aria-label="grams"></td>
+      <td class="n"><input type="number" min="0" value="${esc(r.pr.minutes??'')}" data-path="profiles/${esc(r.id)}" data-k="minutes" aria-label="print minutes"></td>
+      <td><select data-path="profiles/${esc(r.id)}" data-k="spool" data-raw="1" aria-label="spool"><option value="">default ₹/kg</option>${spools.map(([sid,x])=>`<option value="${esc(sid)}"${r.pr.spool===sid?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+      ${parts.map(([pid,x])=>`<td class="n"><input type="number" min="0" value="${esc((r.pr.parts||{})[pid]??'')}" data-path="profiles/${esc(r.id)}" data-k="parts.${esc(pid)}" aria-label="${esc(x.name)} per piece"></td>`).join('')}
+      <td class="n"><input type="number" min="0" step="0.5" value="${esc(r.pr.extra??'')}" data-path="profiles/${esc(r.id)}" data-k="extra" aria-label="other cost"></td>
+      <td class="n">${num(r.pr.grams)?inr2(r.c.cogs):'—'}</td><td class="n">${num(r.pr.grams)?inr(r.c.sug):'—'}</td><td class="n">${inr(r.price)}</td>
+      <td class="n ${r.c.profit<0?'neg':'pos'}">${num(r.pr.grams)?inr(r.c.profit):'—'}</td><td class="n">${num(r.pr.grams)?Math.round(r.c.margin*100)+'%':'—'}</td></tr>`).join('')||`<tr><td colspan="9" class="empty">${S.sync==='ok'?'no products with vendor “mimoo” found in shopify.':'loading products from shopify…'}</td></tr>`)+'</tbody>';
+  });
+  const ready=rows.filter(r=>r.c.perH!==null);
+  const max=Math.max(1,...ready.map(r=>Math.abs(r.c.perH)));
+  $('#bars').innerHTML=ready.sort((a,b)=>b.c.perH-a.c.perH).map(r=>`<div class="bar"><span>${esc(short(r.p.title))}</span><div class="t"><i class="${r.c.perH<0?'neg':''}" style="width:${Math.abs(r.c.perH)/max*100}%"></i></div><b>${inr(r.c.perH)}/h</b></div>`).join('')||'<div class="empty">add grams and print minutes to a product below and its bar appears here.</div>';
+  guard($('#sets'),()=>{
+    const s=st(),f=(k,l,a='')=>`<label>${l}<input ${a} value="${esc(s[k])}" data-path="settings/main" data-k="${k}"></label>`;
+    $('#sets').innerHTML=f('kwh','electricity ₹/kWh','type="number" step="0.1" min="0"')+f('watts','printer watts (avg)','type="number" min="0"')+f('filKg','default filament ₹/kg','type="number" min="0"')+f('mult','price = cogs ×','type="number" step="0.1" min="0"')+f('ship','shipping + packing ₹/parcel','type="number" min="0"')+f('pack','extra packaging ₹/pc','type="number" step="0.5" min="0"')+f('daily','print hours a day','type="number" min="1" max="24"')+f('baseH','printer hours before this app','type="number" min="0"')+f('lowG','spool alert below g','type="number" min="0"')+f('since','orders since','type="date"');
+  });
+  renderWhatIf();
+}
+function renderWhatIf(){
+  const v={};document.querySelectorAll('[data-w]').forEach(i=>v[i.dataset.w]=num(i.value));
+  const s=st(),fil=v.g*s.filKg/1000,pow=v.m/60*s.watts/1000*s.kwh,cogs=fil+pow+v.p+v.o+s.pack,profit=v.price-cogs-s.ship,perH=v.m?profit/(v.m/60):0;
+  $('#wout').innerHTML=`<div class="muted" style="font-weight:800">profit per print hour</div><div class="big ${perH<0?'neg':'pos'}">${inr(perH)}</div>
+  <div class="kv" style="margin-top:10px"><span>filament</span><b>${inr2(fil)}</b><span>electricity</span><b>${inr2(pow)}</b><span>parts + other</span><b>${inr2(v.p+v.o+s.pack)}</b><span><b>cogs</b></span><b>${inr2(cogs)}</b><span>suggested price (${esc(s.mult)}×)</span><b>${inr(cogs*s.mult)}</b><span>profit / pc after ₹${esc(s.ship)} shipping</span><b class="${profit<0?'neg':''}">${inr(profit)}</b><span>pieces a day at ${esc(s.daily)} h</span><b>${v.m?Math.floor(s.daily*60/v.m):0}</b></div>`;
+}
+function renderPrinter(){
+  const H=hours();
+  $('#hours').textContent=H.toLocaleString('en-IN',{maximumFractionDigits:1})+' h';
+  const printed=Object.values(S.jobs).filter(j=>j.deducted).reduce((a,j)=>a+num(j.qty||1),0);
+  const fails=Object.values(S.logs).filter(l=>l.kind==='fail'),wasted=fails.reduce((a,l)=>a+num(l.grams),0);
+  $('#pstats').innerHTML=`<div><b>${printed}</b><span>pieces printed</span></div><div><b>${printed+fails.length?Math.round(printed/(printed+fails.length)*100)+'%':'—'}</b><span>success rate</span></div><div><b>${Math.round(wasted)} g</b><span>filament wasted</span></div>`;
+  $('#maint').innerHTML=Object.entries(S.maint).sort((a,b)=>(num(b[1].last)+num(b[1].every)<H)-(num(a[1].last)+num(a[1].every)<H)).map(([id,x])=>{
+    const since=Math.max(0,H-num(x.last)),ev=num(x.every)||1,pct=since/ev*100,left=ev-since;
+    return `<div class="m"><div class="nm">${esc(x.name)}<small>every ${esc(ev)} h · ${left<0?`<span class="low">${esc(Math.round(-left))} h overdue</span>`:esc(Math.round(left))+' h to go'}</small></div>
+    <div class="acts"><button data-act="done" data-id="${esc(id)}">done now</button><button class="x" data-act="del" data-path="maint/${esc(id)}" aria-label="delete task">✕</button></div>
+    <div class="t"><i class="${pct>=100?'over':pct>=80?'warn':''}" style="width:${Math.min(100,pct)}%"></i></div></div>`;
+  }).join('')||'<div class="empty">no maintenance tasks yet.</div>';
+  const lg=Object.entries(S.logs).sort((a,b)=>num(b[1].at)-num(a[1].at)).slice(0,40);
+  const lab={fail:'failed',maint:'fixed',note:'note'};
+  $('#log').innerHTML=lg.map(([id,l])=>`<li><span class="pill ${esc(l.kind)}">${lab[l.kind]||'note'}</span><div>${esc(l.text)}<div class="muted" style="font-size:12px">${esc(new Date(num(l.at)).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}${num(l.grams)?' · '+esc(num(l.grams))+' g':''}${num(l.minutes)?' · '+esc(hm(num(l.minutes))):''}</div></div><button class="x" data-act="del" data-path="logs/${esc(id)}" aria-label="delete entry">✕</button></li>`).join('')||'<li class="empty" style="display:block">nothing logged yet.</li>';
+}
+function renderAll(){const L=lines();renderStats(L);renderBoard(L);renderStock();renderCosts();renderPrinter();renderDidi();}
+
+/* ---------- status moves ---------- */
+async function setStatus(L,ns){
+  const prev=S.jobs[L.id]||{},p=prof(L.pid);
+  const j={...prev,status:ns,order:L.o.name,title:short(L.li.title),productId:L.pid,qty:L.qty,at:Date.now()};
+  const was=rank(L.status),to=rank(ns);
+  if(was<2&&to>=2&&!prev.deducted){
+    const g=num(p.grams)*L.qty,sp=p.spool&&S.spools[p.spool],used={};
+    if(sp&&g)await put('spools/'+p.spool,{leftG:Math.max(0,num(sp.leftG)-g)},'upd');
+    for(const [pid,q] of Object.entries(p.parts||{})){const pt=S.parts[pid];if(pt&&num(q)){used[pid]=num(q)*L.qty;await put('parts/'+pid,{qty:num(pt.qty)-used[pid]},'upd')}}
+    Object.assign(j,{deducted:true,mins:num(p.minutes)*L.qty,grams:sp?g:0,spool:sp?p.spool:null,used});
+    if(!num(p.grams))toast('no grams set for this product yet — filament not deducted');
+  }else if(was>=2&&to<2&&prev.deducted){
+    const sp=prev.spool&&S.spools[prev.spool];
+    if(sp&&num(prev.grams))await put('spools/'+prev.spool,{leftG:num(sp.leftG)+num(prev.grams)},'upd');
+    for(const [pid,q] of Object.entries(prev.used||{})){const pt=S.parts[pid];if(pt)await put('parts/'+pid,{qty:num(pt.qty)+num(q)},'upd')}
+    Object.assign(j,{deducted:false,mins:0,grams:0,spool:null,used:{}});
+  }
+  await put('jobs/'+L.id,j);
+}
+async function failJob(L){
+  const p=prof(L.pid),g=num(p.grams)*L.qty,m=num(p.minutes)*L.qty,sp=p.spool&&S.spools[p.spool];
+  if(sp&&g)await put('spools/'+p.spool,{leftG:Math.max(0,num(sp.leftG)-g)},'upd');
+  await put('logs/l'+Date.now(),{at:Date.now(),kind:'fail',text:'failed print · '+L.o.name+' '+short(L.li.title),grams:g,minutes:m,spool:sp?p.spool:null});
+  await setStatus(L,'todo');toast('logged as failed and moved back to “to print”');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const a=b.dataset.act;
+  if(a==='mv'){const L=S.lineMap[b.dataset.id];if(L){const ns=STAGES[rank(L.status)+num(b.dataset.d)];if(ns)setStatus(L,ns[0])}}
+  if(a==='fail'){const L=S.lineMap[b.dataset.id];if(L)failJob(L)}
+  if(a==='done')put('maint/'+b.dataset.id,{last:Math.round(hours()*10)/10},'upd').then(()=>toast('nice — counter reset'));
+  if(a==='del'){if(b.dataset.armed){put(b.dataset.path,null,'del')}else{b.dataset.armed=1;b.textContent='sure?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✕'}},3000)}}
+});
+document.addEventListener('change',e=>{
+  const i=e.target;if(!i.dataset.path)return;
+  field(i.dataset.path,i.dataset.k,i.dataset.raw||i.type!=='number'?i.value:(i.value===''?'':num(i.value)));
+});
+document.addEventListener('focusout',e=>{setTimeout(()=>{for(const el of [$('#ptable'),$('#sets'),$('#dtable'),$('#dfees')])if(el.dataset.dirty&&!el.contains(document.activeElement)){renderAll();break}},0)});
+document.addEventListener('input',e=>{if(e.target.dataset.w!==undefined)renderWhatIf()});
+const formData=f=>Object.fromEntries(new FormData(f).entries());
+$('#fspool').addEventListener('submit',e=>{e.preventDefault();const d=formData(e.target);put('spools/s'+Date.now(),{name:d.name.trim(),material:d.material,hex:d.hex,totalG:num(d.totalG),leftG:num(d.leftG),priceKg:num(d.priceKg)});e.target.name.value=''});
+$('#fpart').addEventListener('submit',e=>{e.preventDefault();const d=formData(e.target);put('parts/p'+Date.now(),{name:d.name.trim(),qty:num(d.qty),unitCost:num(d.unitCost),lowAt:num(d.lowAt)});e.target.reset()});
+$('#fmaint').addEventListener('submit',e=>{e.preventDefault();const d=formData(e.target);put('maint/m'+Date.now(),{name:d.name.trim(),every:num(d.every),last:Math.round(hours()*10)/10});e.target.reset()});
+$('#flog').addEventListener('submit',async e=>{e.preventDefault();const d=formData(e.target),g=num(d.grams),sp=d.spool&&S.spools[d.spool];
+  if(sp&&g)await put('spools/'+d.spool,{leftG:Math.max(0,num(sp.leftG)-g)},'upd');
+  await put('logs/l'+Date.now(),{at:Date.now(),kind:d.kind,text:d.text.trim(),grams:g,minutes:num(d.minutes),spool:sp?d.spool:null});e.target.text.value='';e.target.grams.value=0;e.target.minutes.value=0});
+
+/* ---------- didi payments ---------- */
+let dfilter='due';
+const isPrepaid=o=>{const g=o.paymentGatewayNames||[];return g.length>0&&!g.some(x=>/cash on delivery|\bcod\b/i.test(x))};
+function shipKey(id){const m=String(id||'').match(/XT(\d+)$/);return m?'#'+m[1]:null}
+function didiRows(){
+  const s=st(),out=[],g=1+num(s.gst)/100;
+  for(const o of S.orders){
+    const mim=((o.lineItems&&o.lineItems.nodes)||[]).filter(li=>li.product&&String(li.product.vendor).toLowerCase()==='mimoo');
+    if(!mim.length)continue;
+    const sh=S.ship[o.name]||{},fx=S.shipfix[tail(o.id)];
+    const fixed=fx&&fx.charge!==''&&fx.charge!=null,known=fixed||(sh.charge!=null);
+    const charge=fixed?num(fx.charge):num(sh.charge);
+    if(o.cancelledAt&&!charge)continue;
+    const items=mim.reduce((a,li)=>a+num(li.discountedTotalSet&&li.discountedTotalSet.shopMoney.amount),0);
+    const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
+    const share=sub?Math.min(1,items/sub):1;
+    const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
+    const pre=isPrepaid(o),st0=String(sh.status||'').toUpperCase();
+    const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0);
+    const earned=!cancelled&&(pre||delivered||o.displayFinancialStatus==='PAID');
+    const sale=cancelled||(!pre&&rto)?0:items+custShip;
+    const shopFee=pre&&sale?sale*num(s.shopPct)/100*g:0,rzp=pre&&sale?sale*num(s.rzpPct)/100*g:0;
+    const shipped=!!sh.awb||charge>0||o.displayFulfillmentStatus==='FULFILLED';
+    const photos=mim.reduce((a,li)=>a+(li.customAttributes||[]).filter(x=>/^https:\/\//.test(x.value)).length*(num(li.quantity)||1),0);
+    const made=!(cancelled&&!shipped);
+    const extras=made?photos*num(s.photoCost)+num(s.boxCost):0;
+    const net=sale-shopFee-rzp-charge-extras;
+    const settled=!!S.settle[tail(o.id)];
+    let state=settled?'done':(cancelled||rto)&&charge?'due':shipped&&earned&&known?'due':'pend';
+    let label=settled?'settled':rto?'rto':cancelled?'cancelled':!shipped?'not shipped':!earned?'cod in transit':!known?'add shipping':'due';
+    out.push({known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>short(li.title)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
+  }
+  return out;
+}
+function renderDidi(){
+  const rows=didiRows(),sum=k=>rows.filter(r=>r.state===k).reduce((a,r)=>a+r.net,0);
+  const cnt=k=>rows.filter(r=>r.state===k).length;
+  $('#dsum').innerHTML=`<div><span>due from avara now</span><b>${inr(sum('due'))}</b><span>${cnt('due')} order${cnt('due')===1?'':'s'}</span></div><div><span>coming once shipped / delivered</span><b>${inr(sum('pend'))}</b><span>${cnt('pend')} order${cnt('pend')===1?'':'s'} · estimate</span></div><div><span>already settled</span><b>${inr(sum('done'))}</b><span>${cnt('done')} order${cnt('done')===1?'':'s'}</span></div>`;
+  document.querySelectorAll('[data-df]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.df===dfilter)));
+  const vis=rows.filter(r=>dfilter==='all'||r.state===dfilter);
+  const t=k=>vis.reduce((a,r)=>a+r[k],0);
+  const cls={due:'due',pend:'pend',done:'done'};
+  guard($('#dtable'),()=>{$('#dtable').innerHTML=`<thead><tr><th>order</th><th>date</th><th>payment</th><th>status</th><th>mimoo items</th><th class="n">sale</th><th class="n">shopify fee</th><th class="n">razorpay fee</th><th class="n">shipmozo</th><th class="n">photos + box</th><th class="n">to collect</th><th>settled</th></tr></thead><tbody>`+
+  (vis.map(r=>`<tr><td><b>${esc(r.o.name)}</b></td><td>${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${r.pre?'prepaid':'cod'}</td>
+   <td><span class="st ${r.rto?'rto':cls[r.state]}">${esc(r.label)}</span>${r.shipStatus?`<div class="muted" style="font-size:12px">${esc(r.shipStatus.toLowerCase().replace(/_/g,' '))}</div>`:''}</td>
+   <td class="it">${esc(r.items)}</td><td class="n">${inr2(r.sale)}</td><td class="n">${r.shopFee?'−'+inr2(r.shopFee):'—'}</td><td class="n">${r.rzp?'−'+inr2(r.rzp):'—'}</td><td class="n"><input class="ship-in${r.known?'':' need'}" type="number" min="0" step="0.01" inputmode="decimal" value="${r.known?esc(Math.round(r.charge*100)/100):''}" placeholder="${r.shipped?'₹ ?':'not yet'}" data-shipfix="${esc(r.id)}" data-name="${esc(r.o.name)}" aria-label="shipmozo charge for ${esc(r.o.name)}">${r.fixed?'<div class="muted" style="font-size:11px">typed by you</div>':''}</td><td class="n">${r.extras?'−'+inr2(r.extras):'—'}${r.photos?`<div class="muted" style="font-size:12px">${r.photos} photo${r.photos>1?'s':''} + box</div>`:''}</td>
+   <td class="n"><b class="${r.net<0?'neg':''}">${inr2(r.net)}</b></td>
+   <td><label class="chk"><input type="checkbox" data-settle="${esc(r.id)}" data-name="${esc(r.o.name)}" data-net="${r.net.toFixed(2)}"${r.state==='done'?' checked':''}> paid</label></td></tr>`).join('')||`<tr><td colspan="12" class="empty">${S.sync==='ok'?'nothing here.':'loading orders…'}</td></tr>`)+
+  `</tbody>${vis.length?`<tfoot><tr><td colspan="5">${vis.length} order${vis.length===1?'':'s'}</td><td class="n">${inr2(t('sale'))}</td><td class="n">−${inr2(t('shopFee'))}</td><td class="n">−${inr2(t('rzp'))}</td><td class="n">−${inr2(t('charge'))}</td><td class="n">−${inr2(t('extras'))}</td><td class="n">${inr2(t('net'))}</td><td></td></tr></tfoot>`:''}`;});
+  guard($('#dfees'),()=>{const s=st(),f=(k,l,a)=>`<label>${l}<input ${a} value="${esc(s[k])}" data-path="settings/main" data-k="${k}"></label>`;
+    $('#dfees').innerHTML=f('shopPct','shopify fee % (basic plan)','type="number" step="0.1" min="0"')+f('rzpPct','razorpay fee %','type="number" step="0.01" min="0"')+f('gst','gst on fees %','type="number" min="0"')+f('photoCost','₹ per printed photo','type="number" step="0.5" min="0"')+f('boxCost','₹ box per parcel','type="number" step="0.5" min="0"');});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){dfilter=b.dataset.df;renderDidi()}});
+document.addEventListener('change',e=>{const c=e.target;if(c.dataset&&c.dataset.shipfix!==undefined){put('shipfix/'+c.dataset.shipfix,c.value===''?null:{order:c.dataset.name,charge:num(c.value)},c.value===''?'del':undefined);return}});
+document.addEventListener('change',e=>{const c=e.target;if(!c.dataset||c.dataset.settle===undefined)return;
+  if(c.checked)put('settle/'+c.dataset.settle,{order:c.dataset.name,amount:num(c.dataset.net),at:Date.now()});else put('settle/'+c.dataset.settle,null,'del')});
+$('#dsettle').addEventListener('click',async e=>{const b=e.currentTarget,due=didiRows().filter(r=>r.state==='due');if(!due.length){toast('nothing due right now');return}
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent='settle '+due.length+' orders?';setTimeout(()=>{delete b.dataset.armed;b.textContent='mark all due as settled'},4000);return}
+  delete b.dataset.armed;b.textContent='mark all due as settled';for(const r of due)await put('settle/'+r.id,{order:r.o.name,amount:Math.round(r.net*100)/100,at:Date.now()});toast(due.length+' orders marked settled')});
+$('#dcopy').addEventListener('click',async()=>{const due=didiRows().filter(r=>r.state==='due');
+  const txt='mimoo payout from avara\n'+due.map(r=>`${r.o.name} (${r.pre?'prepaid':'cod'}): sale ${inr2(r.sale)}${r.shopFee?' − shopify '+inr2(r.shopFee):''}${r.rzp?' − razorpay '+inr2(r.rzp):''} − shipping ${inr2(r.charge)}${r.extras?' − '+(r.photos?r.photos+' photos + ':'')+'box '+inr2(r.extras):''} = ${inr2(r.net)}`).join('\n')+'\ntotal: '+inr2(due.reduce((a,r)=>a+r.net,0));
+  try{await navigator.clipboard.writeText(txt);toast('copied — paste it in whatsapp')}catch(_){toast('copy was blocked by the browser')}});
+
+/* ---------- screens ---------- */
+const VIEWS=['queue','stock','costs','printer','avara'];
+const TITLES={queue:'print queue',stock:'filament & parts',costs:'costs & profit',printer:'printer',avara:'avara payments'};
+function route(){
+  const h=location.hash.slice(1),v=VIEWS.includes(h)?h:(()=>{try{return localStorage.getItem('mimoo-last')}catch(e){return null}})()||'queue';
+  VIEWS.forEach(x=>{const el=$('#v-'+x);const on=x===v;if(on&&!el.classList.contains('on')){el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter')}el.classList.toggle('on',on)});
+  document.querySelectorAll('a[data-v]').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#ttl').textContent=TITLES[v];document.title=TITLES[v]+' · mimoo';
+  try{localStorage.setItem('mimoo-last',v)}catch(e){}
+}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});route();
+
+/* ---------- theme ---------- */
+function toggleTheme(){
+  const dark=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#1b1317';
+  const t=dark?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('mimoo-theme',t)}catch(e){}
+  $('#themeColor').content=t==='dark'?'#1b1317':'#FFF3DC';
+}
+$('#theme').addEventListener('click',toggleTheme);$('#theme2').addEventListener('click',toggleTheme);
+
+/* ---------- save + sync indicators ---------- */
+let pending=0;
+function saving(n){
+  if(n===1)pending++;else if(n===0)pending=Math.max(0,pending-1);
+  const d=$('#sdot'),t=$('#stext');
+  if(n===-1){pending=Math.max(0,pending-1);d.className='err';t.textContent='not saved';return}
+  d.className=pending?'saving':'';t.textContent=pending?'saving…':'saved';
+}
+function note(kind,msg){$('#syncdot').className='dot '+kind;$('#synctext').textContent=msg}
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
+
+/* ---------- supabase ---------- */
+const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix'];
+const C=window.MIMOO_CONFIG||{};
+S.orderMap={};
+function setOrders(rows){S.orderMap={};rows.forEach(o=>{S.orderMap[tail(o.id)]=o});orderList()}
+function orderList(){S.orders=Object.values(S.orderMap).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))}
+async function loadAll(){
+  const sb=S.sb;
+  const [d,o,p,sh,run]=await Promise.all([
+    sb.from('docs').select('coll,id,data').limit(10000),
+    sb.from('orders').select('data').order('created_at',{ascending:false}).limit(3000),
+    sb.from('products').select('data'),
+    sb.from('shipments').select('ref,status,awb,charge'),
+    sb.from('sync_runs').select('at,ok,note').order('at',{ascending:false}).limit(1)]);
+  const err=[d,o,p,sh].find(r=>r.error);
+  if(err){note('err','could not load — '+err.error.message);return}
+  COLLS.forEach(c=>S[c]={});S.settings={};
+  (d.data||[]).forEach(r=>localApply(r.coll,r.id,r.data));
+  setOrders((o.data||[]).map(r=>r.data));
+  S.products=(p.data||[]).map(r=>r.data).filter(x=>x.status!=='ARCHIVED');
+  S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
+  S.sync='ok';
+  const r=run.data&&run.data[0];
+  if(r&&!S.syncing)note(r.ok?'ok':'err',r.ok?'last synced '+ago(r.at)+' · '+S.orders.length+' mimoo orders':'last sync failed: '+r.note);
+  renderAll();
+}
+let rT;function later(){clearTimeout(rT);rT=setTimeout(renderAll,120)}
+function live(){
+  S.sb.channel('mimoo-live')
+    .on('postgres_changes',{event:'*',schema:'public',table:'docs'},pl=>{
+      if(pl.eventType==='DELETE'){if(pl.old&&pl.old.coll)localApply(pl.old.coll,pl.old.id,null)}
+      else localApply(pl.new.coll,pl.new.id,pl.new.data);
+      later();
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},pl=>{if(pl.new&&pl.new.data){S.orderMap[pl.new.id]=pl.new.data;orderList();later()}})
+    .on('postgres_changes',{event:'*',schema:'public',table:'shipments'},pl=>{if(pl.new&&pl.new.ref){S.ship[pl.new.ref]=pl.new;later()}})
+    .subscribe();
+}
+async function sync(){
+  if(S.syncing||!S.sb)return;S.syncing=1;note('load','getting new orders from shopify and shipmozo…');
+  try{
+    const {data,error}=await S.sb.functions.invoke('mimoo-sync',{body:{}});
+    if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(_){}throw new Error(m)}
+    const extra=data.shipmozo&&data.shipmozo!=='ok'?' · shipmozo: '+data.shipmozo:'';
+    note(data.error?'err':'ok',data.error?('sync problem: '+data.error):'synced just now · '+data.orders+' mimoo orders'+extra);
+  }catch(e){note('err','sync failed: '+((e&&e.message)||'no connection')+' — your saved data still works')}
+  S.syncing=0;await loadAll();
+}
+$('#refresh').addEventListener('click',sync);
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.k==='since')setTimeout(sync,800)});
+
+/* ---------- sign in ---------- */
+let lemail='';
+function showLogin(msg){$('#login').classList.add('on');if(msg)$('#lmsg').textContent=msg}
+$('#lform').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';const b=$('#lbtn');b.disabled=true;
+  try{
+    if(!lemail){
+      lemail=$('#lemail').value.trim().toLowerCase();
+      const {error}=await S.sb.auth.signInWithOtp({email:lemail,options:{shouldCreateUser:true,emailRedirectTo:location.origin+location.pathname}});
+      if(error)throw error;
+      $('#lemailw').style.display='none';$('#lcodew').style.display='grid';$('#lmsg').textContent='code sent to '+lemail+'. it can take a minute — check spam too.';b.textContent='sign in';$('#lcode').focus();
+    }else{
+      const {error}=await S.sb.auth.verifyOtp({email:lemail,token:$('#lcode').value.trim(),type:'email'});
+      if(error)throw error;
+    }
+  }catch(err){$('#lerr').textContent=(err&&err.message)||'something went wrong'}
+  b.disabled=false;
+});
+$('#signout').addEventListener('click',async()=>{await S.sb.auth.signOut();location.reload()});
+async function start(user){
+  if(S.user)return;S.user=user;$('#login').classList.remove('on');$('#who').textContent=user.email||'';
+  const m=await S.sb.from('members').select('email').limit(1);
+  if(!m.error&&!(m.data||[]).length){showLogin(user.email+' isn’t added to the app yet. add it to the members table in supabase, then sign in again.');$('#lemailw').style.display='none';$('#lcodew').style.display='none';$('#lbtn').textContent='sign out';$('#lform').onsubmit=async ev=>{ev.preventDefault();await S.sb.auth.signOut();location.reload()};return}
+  await loadAll();live();sync();
+  setInterval(()=>{if(document.visibilityState==='visible')sync()},10*6e4);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadAll()});
+}
+(async()=>{
+  renderAll();renderWhatIf();
+  if(!window.supabase||!C.supabaseUrl||/YOUR_/.test(C.supabaseUrl)){note('err','add your supabase url and key to config.js');showLogin('this copy of the app isn’t connected to a database yet — put your supabase url and publishable key in config.js.');$('#lbtn').disabled=true;return}
+  S.sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  S.sb.auth.onAuthStateChange((ev,ses)=>{if(ses&&ses.user)setTimeout(()=>start(ses.user),0)});
+  const {data:{session}}=await S.sb.auth.getSession();
+  if(session)start(session.user);else{showLogin();note('','signed out')}
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+</script>
+</body>
+</html>
