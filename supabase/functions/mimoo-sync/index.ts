@@ -34,15 +34,20 @@ async function shopifyToken(): Promise<string> {
   if (cachedToken && cachedToken.until > Date.now()) return cachedToken.token;
   const r = await fetch(`https://${STORE}/admin/oauth/access_token`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      client_id: env("SHOPIFY_CLIENT_ID"),
-      client_secret: env("SHOPIFY_CLIENT_SECRET"),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({
       grant_type: "client_credentials",
+      client_id: env("SHOPIFY_CLIENT_ID").trim(),
+      client_secret: env("SHOPIFY_CLIENT_SECRET").trim(),
     }),
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error("Shopify sign-in failed: " + (j.error_description || j.error || r.status));
+  const text = await r.text();
+  let j: Record<string, string> = {};
+  try { j = JSON.parse(text); } catch (_) { /* not JSON */ }
+  if (!r.ok || !j.access_token) {
+    const why = j.error_description || j.error || (j.errors ? JSON.stringify(j.errors) : text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160));
+    throw new Error(`Shopify sign-in failed (${r.status}) at ${STORE}: ${why}`);
+  }
   cachedToken = { token: j.access_token, until: Date.now() + ((j.expires_in || 86400) - 600) * 1000 };
   return cachedToken.token;
 }
