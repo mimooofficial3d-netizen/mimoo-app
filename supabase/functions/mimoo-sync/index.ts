@@ -42,7 +42,8 @@ async function shopifyToken(): Promise<string> {
     }),
   });
   const text = await r.text();
-  let j: Record<string, string> = {};
+  // deno-lint-ignore no-explicit-any
+  let j: any = {};
   try { j = JSON.parse(text); } catch (_) { /* not JSON */ }
   if (!r.ok || !j.access_token) {
     const why = j.error_description || j.error || (j.errors ? JSON.stringify(j.errors) : text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160));
@@ -88,13 +89,47 @@ function pick(obj: unknown, keys: string[]): unknown {
   walk(obj);
   return found;
 }
+let smLastError = "";
 async function shipmozo(path: string) {
   const r = await fetch(`${SM_BASE}/${path}`, {
-    headers: { "public-key": env("SHIPMOZO_PUBLIC_KEY"), "private-key": env("SHIPMOZO_PRIVATE_KEY"), Accept: "application/json" },
+    headers: {
+      "public-key": env("SHIPMOZO_PUBLIC_KEY").trim(),
+      "private-key": env("SHIPMOZO_PRIVATE_KEY").trim(),
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
   });
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j || String(j.result ?? "1") === "0") return null;
-  return j.data ?? j;
+  const text = await r.text();
+  let j: Record<string, unknown> | null = null;
+  try { j = JSON.parse(text); } catch (_) { /* not JSON */ }
+  const ok = r.ok && j && String(j.result ?? "1") !== "0" && j.status !== false;
+  if (!ok) {
+    const msg = j ? String(j.message || j.error || JSON.stringify(j.data ?? "").slice(0, 120)) : text.replace(/<[^>]+>/g, " ").trim().slice(0, 120);
+    smLastError = `HTTP ${r.status}: ${msg || "no message"}`;
+    return null;
+  }
+  return (j!.data ?? j) as unknown;
+}
+// Any number in Shipmozo's answer whose name looks like a charge (not the order or COD value).
+function findCharge(obj: unknown): number | null {
+  const named = pick(obj, ["total_charges", "total_charge", "shipping_charges", "shipping_charge", "freight_charges", "freight_charge", "charged_amount", "billed_amount", "total_shipping_charge", "shipping_amount"]);
+  const n = Number(named);
+  if (isFinite(n) && n > 0) return n;
+  let best: number | null = null;
+  const walk = (o: unknown) => {
+    if (!o || typeof o !== "object") return;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (v && typeof v === "object") { walk(v); continue; }
+      if (/order_amount|cod|invoice|product|item|declared|collectable/i.test(k)) continue;
+      if (/charge|freight|shipping_cost|billed|deducted/i.test(k)) { const x = Number(v); if (isFinite(x) && x > 0 && best === null) best = x; }
+    }
+  };
+  walk(obj);
+  return best;
+}
+function keysOf(obj: unknown, out: string[] = []): string[] {
+  if (obj && typeof obj === "object") for (const [k, v] of Object.entries(obj as Record<string, unknown>)) { if (v && typeof v === "object") keysOf(v, out); else out.push(k); }
+  return out;
 }
 const FINAL = /DELIVERED|RTO_DELIVERED|CANCEL/i;
 
@@ -149,23 +184,30 @@ Deno.serve(async (req) => {
       const done = new Map((known || []).map((k) => [k.ref, k]));
       const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || k.charge == null; }).slice(0, 60);
       const ships: Record<string, unknown>[] = [];
+      let checked = 0, withCharge = 0, sampleKeys = "";
       for (const r of todo) {
+        if (!prefix) break;
         const num = String(r.name).replace("#", "");
-        const d = prefix ? await shipmozo(`get-order-detail/${prefix}${num}`) : null;
+        const d = await shipmozo(`get-order-detail/${prefix}${num}`);
+        checked++;
         if (!d) continue;
-        const charge = Number(pick(d, ["total_charges", "total_charge", "shipping_charges", "shipping_charge", "freight_charges", "freight_charge", "charged_amount", "billed_amount", "charges"]));
+        const charge = findCharge(d);
+        if (charge) withCharge++; else if (!sampleKeys) sampleKeys = [...new Set(keysOf(d))].slice(0, 40).join(",");
         ships.push({
           ref: r.name,
           status: String(pick(d, ["shipment_status", "current_status", "order_status", "status"]) || ""),
           awb: String(pick(d, ["awb_number", "awb"]) || ""),
-          charge: isFinite(charge) && charge > 0 ? charge : null,
+          charge,
           data: d,
           synced_at: new Date().toISOString(),
         });
       }
       if (ships.length) { const { error } = await db.from("shipments").upsert(ships); if (error) throw error; }
       out.shipments = ships.length;
-      out.shipmozo = prefix ? "ok" : "SHIPMOZO_ORDER_PREFIX secret is missing";
+      if (!prefix) out.shipmozo = "SHIPMOZO_ORDER_PREFIX secret is missing";
+      else if (checked && !ships.length) out.shipmozo = `couldn't read orders (${smLastError})`;
+      else if (ships.length && !withCharge) out.shipmozo = `status synced, but no charge found in Shipmozo's answer (fields: ${sampleKeys})`;
+      else out.shipmozo = "ok";
     } else out.shipmozo = "Shipmozo keys not set";
 
     await db.from("sync_runs").insert({ ok: true, note: JSON.stringify(out) });
