@@ -753,7 +753,8 @@ async function loadAll(){
   S.products=(p.data||[]).map(r=>r.data).filter(x=>x.status!=='ARCHIVED');
   S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
   S.sync='ok';
-  if(d.data&&d.data.length&&!Array.isArray(S.settings.photoRates)){const base=num(st().photoCost)||3;field('settings/main','photoRates',[{from:'2000-01-01T00:00:00Z',rate:base},{from:'2026-12-17T16:49:00Z',rate:5}])}
+  // one-time (17 Dec 2026): ₹5 per photo for every order so far; later changes apply to new orders only
+  if(d.data&&d.data.length&&!S.settings.photoFix1)put('settings/main',{...st(),photoRates:[{from:'2000-01-01T00:00:00Z',rate:5}],photoFix1:true});
   const r=run.data&&run.data[0];
   if(r&&!S.syncing){let sm='',bad=0;try{const j=JSON.parse(r.note);if(j.shipmozo&&j.shipmozo!=='ok'){sm=' · shipmozo: '+j.shipmozo;bad=1}if(j.note)sm+=' · '+j.note}catch(_){}note(r.ok&&!bad?'ok':'err',r.ok?'last synced '+ago(r.at)+' · '+S.orders.length+' mimoo orders'+sm:'last sync failed: '+r.note)}
   renderAll();
