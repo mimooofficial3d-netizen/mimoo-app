@@ -217,7 +217,7 @@ Deno.serve(async (req) => {
       const prefix = env("SHIPMOZO_ORDER_PREFIX");
       const { data: known } = await db.from("shipments").select("ref,status,charge,est:data->est,estc:data->>est_courier");
       const done = new Map((known || []).map((k) => [k.ref, k]));
-      const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || k.charge == null; }).slice(0, 60);
+      const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || (k.charge == null && !(Number((k as { est?: number }).est) > 0)); }).slice(0, 60);
       const ships: Record<string, unknown>[] = [];
       let checked = 0, withCharge = 0, estimated = 0, sampleKeys = "";
       for (const r of todo) {
@@ -229,14 +229,18 @@ Deno.serve(async (req) => {
         const charge = findCharge(d);
         if (charge) withCharge++; else if (!sampleKeys) sampleKeys = [...new Set(keysOf(d))].slice(0, 40).join(",");
         const courier = String(pick(d, ["courier_company_service", "courier_company", "courier"]) || "");
+        // Live tracking status from the courier (In Transit, Out For Delivery, Delivered, RTO…)
+        const awb = String(pick(d, ["awb_number", "awb"]) || "");
+        let track = "";
+        if (awb) { const tr = await shipmozo(`track-order?awb_number=${encodeURIComponent(awb)}`); track = String(pick(tr, ["current_status"]) || ""); }
         const prev = done.get(r.name as string) as { est?: number; estc?: string } | undefined;
         let est: number | null = prev && prev.estc === courier && Number(prev.est) > 0 ? Number(prev.est) : null;
         if (!charge && est == null && courier) { const od = r.data as { totalPriceSet?: { shopMoney?: { amount?: string } }; subtotalPriceSet?: { shopMoney?: { amount?: string } } };
           est = await estimate(d as Record<string, unknown>, courier, Number(od?.subtotalPriceSet?.shopMoney?.amount) || 0); if (est) estimated++; }
         ships.push({
           ref: r.name,
-          status: String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
-          awb: String(pick(d, ["awb_number", "awb"]) || ""),
+          status: track || String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
+          awb,
           charge,
           data: { ...(d as Record<string, unknown>), courier, est, est_courier: courier },
           synced_at: new Date().toISOString(),
