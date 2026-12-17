@@ -137,11 +137,14 @@ function keysOf(obj: unknown, out: string[] = []): string[] {
 // and take the price of the courier that was actually used. Weight disputes and RTO only show
 // up in the wallet passbook, so the app labels this as an estimate.
 const norm = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
+const why: Record<string, number> = {};
+let whyDetail = "";
+const miss = (k: string, detail = "") => { why[k] = (why[k] || 0) + 1; if (detail && !whyDetail) whyDetail = detail; return null; };
 async function estimate(d: Record<string, unknown>, courier: string): Promise<number | null> {
-  if (!courier) return null;
+  if (!courier) return miss("no courier yet");
   const pickup = pick(d.pickup_details ?? d, ["pin_code", "pickup_pincode", "pickup_pin_code", "pincode", "zipcode"]) ?? env("SHIPMOZO_PICKUP_PINCODE", "208011");
   const delivery = d.shipping_zipcode ?? d.shipping_pincode ?? d.shipping_pin_code ?? pick(d, ["shipping_zipcode", "consignee_pin_code", "billing_zipcode"]);
-  if (!delivery) return null;
+  if (!delivery) return miss("no delivery pincode", "fields: " + Object.keys(d).join(",").slice(0, 200));
   const cod = /cod/i.test(String(d.payment_type || ""));
   const total = Number(d.order_total ?? d.collectable_amount ?? 0) || 0;
   const weight = Number(d.weight) || 200;
@@ -153,13 +156,14 @@ async function estimate(d: Record<string, unknown>, courier: string): Promise<nu
     type_of_package: "SPS", rov_type: "ROV_OWNER", weight: Math.max(weight, Number(d.volumetric_weight) || 0),
     dimensions: [{ no_of_box: "1", length: String(L), width: String(W), height: String(H) }],
   });
-  if (!Array.isArray(rates)) return null;
+  if (!Array.isArray(rates)) return miss("rate calculator refused", `${pickup}→${delivery}: ${smLastError}`);
   const want = norm(courier);
   const first = want.split(" ")[0];
   const hit = rates.find((x) => norm(x.name) === want) || rates.find((x) => norm(x.name).startsWith(want) || want.startsWith(norm(x.name)))
     || rates.find((x) => norm(x.name).split(" ")[0] === first);
   const v = hit ? Number(hit.total_charges) : NaN;
-  return isFinite(v) && v > 0 ? v : null;
+  if (!hit) return miss("courier not in rate list", `used "${courier}", offered: ${rates.map((x) => x.name).slice(0, 6).join(" / ")}`);
+  return isFinite(v) && v > 0 ? v : miss("no price in rate");
 }
 
 const FINAL = /DELIVERED|RTO_DELIVERED|CANCEL/i;
@@ -243,6 +247,8 @@ Deno.serve(async (req) => {
       else if (checked && !ships.length) out.shipmozo = `couldn't read orders (${smLastError})`;
       else if (ships.length && !withCharge) { out.shipmozo = "ok"; (out as Record<string, unknown>).note = `charges estimated for ${estimated} new parcel(s); import the passbook for exact amounts`; void sampleKeys; }
       else out.shipmozo = "ok";
+      const reasons = Object.entries(why).map(([k, n]) => `${n} ${k}`).join(", ");
+      (out as Record<string, unknown>).note = `${estimated} charge(s) estimated` + (reasons ? ` · not estimated: ${reasons}` : "") + (whyDetail ? ` (${whyDetail})` : "");
     } else out.shipmozo = "Shipmozo keys not set";
 
     await db.from("sync_runs").insert({ ok: true, note: JSON.stringify(out) });
