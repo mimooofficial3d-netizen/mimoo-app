@@ -90,8 +90,10 @@ function pick(obj: unknown, keys: string[]): unknown {
   return found;
 }
 let smLastError = "";
-async function shipmozo(path: string) {
+async function shipmozo(path: string, body?: unknown) {
   const r = await fetch(`${SM_BASE}/${path}`, {
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
     headers: {
       "public-key": env("SHIPMOZO_PUBLIC_KEY").trim(),
       "private-key": env("SHIPMOZO_PRIVATE_KEY").trim(),
@@ -131,6 +133,35 @@ function keysOf(obj: unknown, out: string[] = []): string[] {
   if (obj && typeof obj === "object") for (const [k, v] of Object.entries(obj as Record<string, unknown>)) { if (v && typeof v === "object") keysOf(v, out); else out.push(k); }
   return out;
 }
+// Estimate a parcel's charge: ask Shipmozo's rate calculator for this order's lane and weight,
+// and take the price of the courier that was actually used. Weight disputes and RTO only show
+// up in the wallet passbook, so the app labels this as an estimate.
+const norm = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim();
+async function estimate(d: Record<string, unknown>, courier: string): Promise<number | null> {
+  if (!courier) return null;
+  const pickup = pick(d.pickup_details ?? d, ["pin_code", "pickup_pincode", "pickup_pin_code", "pincode", "zipcode"]) ?? env("SHIPMOZO_PICKUP_PINCODE", "208011");
+  const delivery = d.shipping_zipcode ?? d.shipping_pincode ?? d.shipping_pin_code ?? pick(d, ["shipping_zipcode", "consignee_pin_code", "billing_zipcode"]);
+  if (!delivery) return null;
+  const cod = /cod/i.test(String(d.payment_type || ""));
+  const total = Number(d.order_total ?? d.collectable_amount ?? 0) || 0;
+  const weight = Number(d.weight) || 200;
+  const L = Number(pick(d, ["length"])) || 10, W = Number(pick(d, ["width", "breadth"])) || 10, H = Number(pick(d, ["height"])) || 10;
+  const rates = await shipmozo("rate-calculator", {
+    pickup_pincode: Number(pickup), delivery_pincode: Number(delivery),
+    payment_type: cod ? "COD" : "PREPAID", shipment_type: "FORWARD",
+    order_amount: total, cod_amount: cod ? Number(d.collectable_amount ?? total) : undefined,
+    type_of_package: "SPS", rov_type: "ROV_OWNER", weight: Math.max(weight, Number(d.volumetric_weight) || 0),
+    dimensions: [{ no_of_box: "1", length: String(L), width: String(W), height: String(H) }],
+  });
+  if (!Array.isArray(rates)) return null;
+  const want = norm(courier);
+  const first = want.split(" ")[0];
+  const hit = rates.find((x) => norm(x.name) === want) || rates.find((x) => norm(x.name).startsWith(want) || want.startsWith(norm(x.name)))
+    || rates.find((x) => norm(x.name).split(" ")[0] === first);
+  const v = hit ? Number(hit.total_charges) : NaN;
+  return isFinite(v) && v > 0 ? v : null;
+}
+
 const FINAL = /DELIVERED|RTO_DELIVERED|CANCEL/i;
 
 Deno.serve(async (req) => {
@@ -180,11 +211,11 @@ Deno.serve(async (req) => {
     // --- Shipmozo: status and charge for each order not yet finished ---
     if (env("SHIPMOZO_PUBLIC_KEY") && env("SHIPMOZO_PRIVATE_KEY")) {
       const prefix = env("SHIPMOZO_ORDER_PREFIX");
-      const { data: known } = await db.from("shipments").select("ref,status,charge");
+      const { data: known } = await db.from("shipments").select("ref,status,charge,est:data->est,estc:data->>est_courier");
       const done = new Map((known || []).map((k) => [k.ref, k]));
       const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || k.charge == null; }).slice(0, 60);
       const ships: Record<string, unknown>[] = [];
-      let checked = 0, withCharge = 0, sampleKeys = "";
+      let checked = 0, withCharge = 0, estimated = 0, sampleKeys = "";
       for (const r of todo) {
         if (!prefix) break;
         const num = String(r.name).replace("#", "");
@@ -193,12 +224,16 @@ Deno.serve(async (req) => {
         if (!d) continue;
         const charge = findCharge(d);
         if (charge) withCharge++; else if (!sampleKeys) sampleKeys = [...new Set(keysOf(d))].slice(0, 40).join(",");
+        const courier = String(pick(d, ["courier_company_service", "courier_company", "courier"]) || "");
+        const prev = done.get(r.name as string) as { est?: number; estc?: string } | undefined;
+        let est: number | null = prev && prev.estc === courier && Number(prev.est) > 0 ? Number(prev.est) : null;
+        if (!charge && est == null && courier) { est = await estimate(d as Record<string, unknown>, courier); if (est) estimated++; }
         ships.push({
           ref: r.name,
           status: String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
           awb: String(pick(d, ["awb_number", "awb"]) || ""),
           charge,
-          data: { ...(d as Record<string, unknown>), courier: String(pick(d, ["courier_company_service", "courier_company", "courier"]) || "") },
+          data: { ...(d as Record<string, unknown>), courier, est, est_courier: courier },
           synced_at: new Date().toISOString(),
         });
       }
@@ -206,7 +241,7 @@ Deno.serve(async (req) => {
       out.shipments = ships.length;
       if (!prefix) out.shipmozo = "SHIPMOZO_ORDER_PREFIX secret is missing";
       else if (checked && !ships.length) out.shipmozo = `couldn't read orders (${smLastError})`;
-      else if (ships.length && !withCharge) { out.shipmozo = "ok"; (out as Record<string, unknown>).note = "Shipmozo's API sends status only; charges come from the passbook import"; void sampleKeys; }
+      else if (ships.length && !withCharge) { out.shipmozo = "ok"; (out as Record<string, unknown>).note = `charges estimated for ${estimated} new parcel(s); import the passbook for exact amounts`; void sampleKeys; }
       else out.shipmozo = "ok";
     } else out.shipmozo = "Shipmozo keys not set";
 
