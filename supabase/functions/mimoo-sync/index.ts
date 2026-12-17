@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
       out.shipments = ships.length;
       if (!prefix) out.shipmozo = "SHIPMOZO_ORDER_PREFIX secret is missing";
       else if (checked && !ships.length) out.shipmozo = `couldn't read orders (${smLastError})`;
-      else if (ships.length && !withCharge) out.shipmozo = `status synced, but no charge found in Shipmozo's answer (fields: ${sampleKeys})`;
+      else if (ships.length && !withCharge) { out.shipmozo = "ok"; (out as Record<string, unknown>).note = "Shipmozo's API sends status only; charges come from the passbook import"; void sampleKeys; }
       else out.shipmozo = "ok";
     } else out.shipmozo = "Shipmozo keys not set";
 
