@@ -84,7 +84,7 @@ function pick(obj: unknown, keys: string[]): unknown {
       const v = (o as Record<string, unknown>)[k];
       if (v !== undefined && v !== null && v !== "") { found = v; return; }
     }
-    for (const v of Object.values(o as Record<string, unknown>)) if (v && typeof v === "object" && !Array.isArray(v)) walk(v);
+    for (const v of Object.values(o as Record<string, unknown>)) if (v && typeof v === "object") walk(v);
   };
   walk(obj);
   return found;
