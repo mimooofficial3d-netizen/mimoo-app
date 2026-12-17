@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
           status: String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
           awb: String(pick(d, ["awb_number", "awb"]) || ""),
           charge,
-          data: d,
+          data: { ...(d as Record<string, unknown>), courier: String(pick(d, ["courier_company_service", "courier_company", "courier"]) || "") },
           synced_at: new Date().toISOString(),
         });
       }
