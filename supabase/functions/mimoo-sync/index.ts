@@ -66,7 +66,7 @@ async function gql(query: string, variables: Record<string, unknown>) {
 const ORDERS = `query($after:String,$q:String){ orders(first:100, after:$after, sortKey:CREATED_AT, reverse:true, query:$q){
   nodes{ id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
     subtotalPriceSet{ shopMoney{ amount } } totalShippingPriceSet{ shopMoney{ amount } }
-    shippingAddress{ name city }
+    shippingAddress{ city }
     lineItems(first:30){ nodes{ id title variantTitle quantity discountedTotalSet{ shopMoney{ amount } } customAttributes{ key value } product{ id vendor } } } }
   pageInfo{ hasNextPage endCursor } } }`;
 const PRODUCTS = `query($after:String,$q:String){ products(first:100, after:$after, query:$q){
