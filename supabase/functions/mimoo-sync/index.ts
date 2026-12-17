@@ -195,7 +195,7 @@ Deno.serve(async (req) => {
         if (charge) withCharge++; else if (!sampleKeys) sampleKeys = [...new Set(keysOf(d))].slice(0, 40).join(",");
         ships.push({
           ref: r.name,
-          status: String(pick(d, ["shipment_status", "current_status", "order_status", "status"]) || ""),
+          status: String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
           awb: String(pick(d, ["awb_number", "awb"]) || ""),
           charge,
           data: d,

@@ -705,7 +705,7 @@ async function loadAll(){
   S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
   S.sync='ok';
   const r=run.data&&run.data[0];
-  if(r&&!S.syncing)note(r.ok?'ok':'err',r.ok?'last synced '+ago(r.at)+' · '+S.orders.length+' mimoo orders':'last sync failed: '+r.note);
+  if(r&&!S.syncing){let sm='';try{const j=JSON.parse(r.note);if(j.shipmozo&&j.shipmozo!=='ok')sm=' · shipmozo: '+j.shipmozo}catch(_){}note(r.ok&&!sm?'ok':'err',r.ok?'last synced '+ago(r.at)+' · '+S.orders.length+' mimoo orders'+sm:'last sync failed: '+r.note)}
   renderAll();
 }
 let rT;function later(){clearTimeout(rT);rT=setTimeout(renderAll,120)}
