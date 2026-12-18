@@ -443,7 +443,7 @@ function renderStats(L){
   const s=st(),open=L.filter(x=>rank(x.status)<2);
   let mins=0,missing=0;for(const x of open){const m=num(prof(x.pid).minutes);if(!m)missing++;mins+=m*x.qty}
   const units=open.reduce((a,x)=>a+x.qty,0), days=mins/60/(s.daily||20);
-  let rev=0,ords=new Set(),u=0;for(const x of L){rev+=num(x.li.discountedTotalSet&&x.li.discountedTotalSet.shopMoney.amount);ords.add(x.o.name);u+=x.qty}
+  let rev=0,ords=new Set(),u=0;for(const x of L){rev+=lineNet(x.li);ords.add(x.o.name);u+=x.qty}
   const lw=lows();
   const tile=(l,b,sub)=>`<div class="stat"><div class="l">${l}</div><b>${b}</b><div class="s">${sub}</div></div>`;
   $('#stats').innerHTML=
@@ -598,6 +598,21 @@ function shipKey(id){const m=String(id||'').match(/XT(\d+)$/);return m?'#'+m[1]:
 function rates(key,fallbackKey){const s=st();const h=Array.isArray(s[key])?s[key].slice():[];if(!h.length)h.push({from:'2000-01-01T00:00:00Z',rate:num(s[fallbackKey])});return h.sort((a,b)=>String(a.from).localeCompare(String(b.from)))}
 function rateOn(key,fallbackKey,when){const t=new Date(when||Date.now()).toISOString();let r=null;for(const x of rates(key,fallbackKey))if(String(x.from)<=t)r=x;return num((r||rates(key,fallbackKey)[0]).rate)}
 function setRate(key,fallbackKey,v){const h=rates(key,fallbackKey);if(num(h[h.length-1].rate)===v)return;h.push({from:new Date().toISOString(),rate:v});field('settings/main',key,h)}
+// What a line really sold for: its price minus every discount on it, including coupon codes
+// that Shopify spreads across the order (discountAllocations).
+function lineNet(li){
+  const m=x=>num(x&&x.shopMoney&&x.shopMoney.amount);
+  const alloc=(li.discountAllocations||[]).reduce((a,d)=>a+m(d.allocatedAmountSet),0);
+  if(li.originalTotalSet)return Math.max(0,m(li.originalTotalSet)-alloc);
+  return Math.max(0,m(li.discountedTotalSet)-alloc);
+}
+// Photos the customer uploaded; if none came with the order, use the count in the product name ("24-Photo Flip Box").
+function photosOf(li){
+  const up=(li.customAttributes||[]).filter(x=>/^https:\/\//.test(x.value)).length;
+  if(up)return up;
+  const m=String(li.title||'').match(/(\d+)\s*-?\s*photos?\b/i);
+  return m?num(m[1]):0;
+}
 function didiRows(){
   const s=st(),out=[],g=1+num(s.gst)/100;
   for(const o of S.orders){
@@ -608,7 +623,7 @@ function didiRows(){
     const known=fixed||real||est;
     const charge=fixed?num(fx.charge):real?num(sh.charge):num(sh.est);
     if(o.cancelledAt&&!charge)continue;
-    const items=mim.reduce((a,li)=>a+num(li.discountedTotalSet&&li.discountedTotalSet.shopMoney.amount),0);
+    const items=mim.reduce((a,li)=>a+lineNet(li),0);
     const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
     const share=sub?Math.min(1,items/sub):1;
     const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
@@ -618,7 +633,7 @@ function didiRows(){
     const sale=cancelled||(!pre&&rto)?0:items+custShip;
     const shopFee=pre&&sale?sale*num(s.shopPct)/100*g:0,rzp=pre&&sale?sale*num(s.rzpPct)/100*g:0;
     const shipped=!!sh.awb||charge>0||o.displayFulfillmentStatus==='FULFILLED';
-    const photos=mim.reduce((a,li)=>a+(li.customAttributes||[]).filter(x=>/^https:\/\//.test(x.value)).length*(num(li.quantity)||1),0);
+    const photos=mim.reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
     const made=!(cancelled&&!shipped);
     const pRate=rateOn('photoRates','photoCost',o.createdAt),bRate=rateOn('boxRates','boxCost',o.createdAt);
     const mixed=share<0.999;
