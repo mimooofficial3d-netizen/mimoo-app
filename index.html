@@ -359,7 +359,7 @@ const dateS=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'shor
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],['packed','packed'],['shipped','shipped']];
 const rank=s=>STAGES.findIndex(x=>x[0]===s);
-const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5};
+const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
 const S={settings:{},settle:{},shipfix:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
 const st=()=>({...DEF,...S.settings});
 const prof=pid=>S.profiles[pid]||{};
@@ -633,11 +633,15 @@ function didiRows(){
     const sale=cancelled||(!pre&&rto)?0:items+custShip;
     const shopFee=pre&&sale?sale*num(s.shopPct)/100*g:0,rzp=pre&&sale?sale*num(s.rzpPct)/100*g:0;
     const shipped=!!sh.awb||charge>0||o.displayFulfillmentStatus==='FULFILLED';
+    // Flip boxes have their own photo price; every other product uses the normal one.
+    const isFlip=li=>/flip/i.test(String(li.title||''));
+    const flipPhotos=mim.filter(isFlip).reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
     const photos=mim.reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
     const made=!(cancelled&&!shipped);
     const pRate=rateOn('photoRates','photoCost',o.createdAt),bRate=rateOn('boxRates','boxCost',o.createdAt);
     const mixed=share<0.999;
-    const extras=made?photos*pRate+bRate*share:0;
+    const fRate=rateOn('flipRates','flipCost',o.createdAt);
+    const extras=made?(photos-flipPhotos)*pRate+flipPhotos*fRate+bRate*share:0;
     const mCharge=charge*share;
     const net=sale-shopFee-rzp-mCharge-extras;
     const settled=!!S.settle[tail(o.id)];
@@ -665,7 +669,7 @@ function renderDidi(){
   guard($('#dfees'),()=>{const s=st(),f=(k,l,a)=>`<label>${l}<input ${a} value="${esc(s[k])}" data-path="settings/main" data-k="${k}"></label>`;
     const rf=(key,fk,l)=>{const h=rates(key,fk),cur=h[h.length-1],prev=h.length>1?h[h.length-2]:null;
       return `<label>${l}<input type="number" step="0.5" min="0" value="${esc(num(cur.rate))}" data-rate="${key}" data-fk="${fk}"><span class="muted" style="font-weight:600;font-size:12px">${prev?`since ${esc(new Date(cur.from).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} · earlier orders ₹${esc(num(prev.rate))}`:'applies to all orders so far'} · a change only affects new orders</span></label>`};
-    $('#dfees').innerHTML=f('shopPct','shopify fee % (basic plan)','type="number" step="0.1" min="0"')+f('rzpPct','razorpay fee %','type="number" step="0.01" min="0"')+f('gst','gst on fees %','type="number" min="0"')+rf('photoRates','photoCost','₹ per printed photo')+rf('boxRates','boxCost','₹ box per parcel');});
+    $('#dfees').innerHTML=f('shopPct','shopify fee % (basic plan)','type="number" step="0.1" min="0"')+f('rzpPct','razorpay fee %','type="number" step="0.01" min="0"')+f('gst','gst on fees %','type="number" min="0"')+rf('photoRates','photoCost','₹ per printed photo')+rf('flipRates','flipCost','₹ per photo — flip box')+rf('boxRates','boxCost','₹ box per parcel');});
 }
 document.addEventListener('change',e=>{const i=e.target;if(i.dataset&&i.dataset.rate){if(i.value==='')return;setRate(i.dataset.rate,i.dataset.fk,num(i.value));toast('new price applies to orders from now on')}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){dfilter=b.dataset.df;renderDidi()}});
