@@ -531,7 +531,7 @@ function renderCosts(){
   const parts=Object.entries(S.parts),spools=Object.entries(S.spools);
   const rows=S.products.map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
   guard($('#ptable'),()=>{
-    $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th>${parts.map(([,x])=>`<th class="n">${esc(x.name)}</th>`).join('')}<th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
+    $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th>${parts.map(([,x])=>`<th class="n">${esc(x.name)}<br><span style="font-weight:600">how many</span></th>`).join('')}<th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(short(r.p.title))}</b></td>
       <td class="n"><input type="number" min="0" value="${esc(r.pr.grams??'')}" data-path="profiles/${esc(r.id)}" data-k="grams" aria-label="grams"></td>
       <td class="n"><input type="number" min="0" value="${esc(r.pr.minutes??'')}" data-path="profiles/${esc(r.id)}" data-k="minutes" aria-label="print minutes"></td>
