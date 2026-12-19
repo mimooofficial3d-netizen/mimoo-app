@@ -382,6 +382,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
       <label class="wide">what was it<input name="desc" placeholder="e.g. 2 × 1 kg PLA matte" required></label>
       <label>amount ₹<input name="amount" type="number" min="0" step="0.01" required></label>
       <label>paid by<select name="paidBy"><option value="me">me</option><option value="avara">avara</option></select></label>
+      <label>type<select name="kind"><option value="opex">opex — running cost</option><option value="capex">capex — equipment / asset</option></select></label>
       <input type="hidden" name="id">
       <div style="display:flex;gap:8px"><button style="background:var(--text);color:var(--bg)" id="xsave">add expense</button><button type="button" id="xcancel" hidden>cancel</button></div>
     </form>
@@ -392,7 +393,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
   <div class="panel">
     <h2>by category</h2><div class="muted" id="xcatnote">this month</div>
     <div id="xcats"></div>
-    <div class="inote" style="font-size:13px;color:var(--dim);margin-top:14px">expenses paid by avara are listed but not taken off your profit. expenses paid by you come off your net profit on the insights tab.</div>
+    <div class="inote" style="font-size:13px;color:var(--dim);margin-top:14px"><b>opex</b> is what it costs to keep running — filament, packaging, ads, electricity. <b>capex</b> is equipment you keep for a long time — a printer, an AMS, tools. only opex you paid comes off your net profit on the insights tab; capex is shown there separately. expenses avara paid are kept for the record.</div>
   </div>
 </div></section>
 <section class="band view" id="v-avara" style="padding-top:12px"><div class="wrap">
@@ -855,9 +856,10 @@ function renderExpenses(){
   const vis=all.filter(([,x])=>xmonth==='all'||monthKey(x.date)===xmonth);
   const tot=a=>a.reduce((s2,[,x])=>s2+num(x.amount),0);
   const mine=vis.filter(([,x])=>x.paidBy!=='avara'),av=vis.filter(([,x])=>x.paidBy==='avara');
-  $('#xsum').innerHTML=`<div><span>${xmonth==='all'?'all time':esc(monthLab(xmonth).toLowerCase())}</span><b>${inr(tot(vis))}</b><span>${vis.length} expense${vis.length===1?'':'s'}</span></div><div><span>paid by you</span><b>${inr(tot(mine))}</b><span>comes off your profit</span></div><div><span>paid by avara</span><b>${inr(tot(av))}</b><span>for the record</span></div>`;
-  guard($('#xtable'),()=>{$('#xtable').innerHTML='<thead><tr><th>date</th><th>category</th><th>what</th><th>paid by</th><th class="n">amount</th><th></th></tr></thead><tbody>'+
-    (vis.map(([id,x])=>`<tr><td>${esc(new Date((x.date||'')+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(x.cat)}</td><td>${esc(x.desc)}</td><td>${x.paidBy==='avara'?'avara':'you'}</td><td class="n"><b>${inr2(num(x.amount))}</b></td><td class="n"><button class="x" data-xedit="${esc(id)}" style="min-height:32px;font-size:13px">edit</button><button class="x" data-act="del" data-path="expenses/${esc(id)}" aria-label="delete expense">✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">no expenses here yet.</td></tr>')+'</tbody>';});
+  const op=vis.filter(([,x])=>x.kind!=='capex'),cx=vis.filter(([,x])=>x.kind==='capex');
+  $('#xsum').innerHTML=`<div><span>${xmonth==='all'?'all time':esc(monthLab(xmonth).toLowerCase())}</span><b>${inr(tot(vis))}</b><span>${vis.length} expense${vis.length===1?'':'s'} · you paid ${inr(tot(mine))}, avara ${inr(tot(av))}</span></div><div><span>opex — running costs</span><b>${inr(tot(op))}</b><span>comes off your profit</span></div><div><span>capex — equipment & assets</span><b>${inr(tot(cx))}</b><span>an investment, kept separate</span></div>`;
+  guard($('#xtable'),()=>{$('#xtable').innerHTML='<thead><tr><th>date</th><th>category</th><th>what</th><th>type</th><th>paid by</th><th class="n">amount</th><th></th></tr></thead><tbody>'+
+    (vis.map(([id,x])=>`<tr><td>${esc(new Date((x.date||'')+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(x.cat)}</td><td>${esc(x.desc)}</td><td><span class="st ${x.kind==='capex'?'due':'pend'}">${x.kind==='capex'?'capex':'opex'}</span></td><td>${x.paidBy==='avara'?'avara':'you'}</td><td class="n"><b>${inr2(num(x.amount))}</b></td><td class="n"><button class="x" data-xedit="${esc(id)}" style="min-height:32px;font-size:13px">edit</button><button class="x" data-act="del" data-path="expenses/${esc(id)}" aria-label="delete expense">✕</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">no expenses here yet.</td></tr>')+'</tbody>';});
   const cats={};for(const [,x] of vis)cats[x.cat||'other']=(cats[x.cat||'other']||0)+num(x.amount);
   const cl=Object.entries(cats).sort((a,b)=>b[1]-a[1]),cm=Math.max(1,...cl.map(c=>c[1]));
   $('#xcatnote').textContent=xmonth==='all'?'all time':monthLab(xmonth).toLowerCase();
@@ -865,12 +867,13 @@ function renderExpenses(){
 }
 function xReset(){const f=$('#xform');f.reset();f.date.value=today();f.id.value='';$('#xsave').textContent='add expense';$('#xcancel').hidden=true}
 $('#xform').addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=f.id.value||('x'+Date.now());
-  put('expenses/'+id,{date:f.date.value,cat:f.cat.value,desc:f.desc.value.trim(),amount:num(f.amount.value),paidBy:f.paidBy.value,at:Date.now()});
+  put('expenses/'+id,{date:f.date.value,cat:f.cat.value,desc:f.desc.value.trim(),amount:num(f.amount.value),paidBy:f.paidBy.value,kind:f.kind.value,at:Date.now()});
   toast(f.id.value?'expense updated':'expense added');xmonth=monthKey(f.date.value);xReset()});
 $('#xcancel').addEventListener('click',xReset);
+$('#xform').cat.addEventListener('change',e=>{e.target.form.kind.value=/printer|tools/.test(e.target.value)?'capex':'opex'});
 document.addEventListener('click',e=>{const m=e.target.closest('[data-xm]');if(m){xmonth=m.dataset.xm;renderExpenses();return}
   const b=e.target.closest('[data-xedit]');if(!b)return;const x=S.expenses[b.dataset.xedit];if(!x)return;const f=$('#xform');
-  for(const k of ['date','cat','desc','amount','paidBy'])f[k].value=x[k]??'';f.id.value=b.dataset.xedit;$('#xsave').textContent='update expense';$('#xcancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'})});
+  for(const k of ['date','cat','desc','amount','paidBy'])f[k].value=x[k]??'';f.kind.value=x.kind||'opex';f.id.value=b.dataset.xedit;$('#xsave').textContent='update expense';$('#xcancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'})});
 setTimeout(xReset,0);
 
 /* ---------- insights ---------- */
@@ -893,13 +896,14 @@ function renderInsights(){
   const fees=sum('shopFee')+sum('rzp'),ship=sum('mCharge'),extras=sum('extras');
   let make=0,missing=0;for(const r of rows)for(const li of r.mim||[]){const c=makeCost(li);if(c==null)missing++;else make+=c}
   const earn=sales-fees-ship-extras,profit=earn-make;
-  const xps=expensesIn(cut,now+864e5).filter(x=>x.paidBy!=='avara').reduce((a,x)=>a+num(x.amount),0),netp=profit-xps;
+  const myX=expensesIn(cut,now+864e5).filter(x=>x.paidBy!=='avara');
+  const xps=myX.filter(x=>x.kind!=='capex').reduce((a,x)=>a+num(x.amount),0),capex=myX.filter(x=>x.kind==='capex').reduce((a,x)=>a+num(x.amount),0),netp=profit-xps;
   const pieces=rows.reduce((a,r)=>a+(r.mim||[]).reduce((b,li)=>b+(num(li.quantity)||1),0),0);
   const pct=x=>sales?Math.round(x/sales*100)+'%':'—';
   $('#ikpi').innerHTML=[
     ['sales',inr(sales),rows.length+' orders'],['pieces sold',String(pieces),rows.length?'avg '+inr(sales/rows.length)+' an order':''],
     ['you earn',inr(earn),'after fees, shipping, photos & box'],['making cost',inr(make),missing?missing+' item'+(missing>1?'s':'')+' without a cost yet':'filament, power, magnets, other'],
-    ['your profit',inr(profit),'after making cost'],['other expenses',inr(xps),'from the expenses tab'],['net profit',inr(netp),'after everything'],['net margin',pct(netp),'of sales you keep']
+    ['your profit',inr(profit),'after making cost'],['opex',inr(xps),capex?'running costs · capex '+inr(capex)+' kept separate':'running costs from expenses'],['net profit',inr(netp),'after everything'],['net margin',pct(netp),'of sales you keep']
   ].map(([l,b,s2])=>`<div><span>${l}</span><b>${esc(b)}</b><small>${esc(s2)}</small></div>`).join('');
   // sales by day
   const days={};for(const r of rows){const d=new Date(r.o.createdAt);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days[k]=(days[k]||0)+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale)}
@@ -911,7 +915,7 @@ function renderInsights(){
   $('#idayx').innerHTML=list.length?`<span>${esc(lab(list[0][0]))}</span><span>top day ${esc(inr(mx))}</span><span>${esc(lab(list[list.length-1][0]))}</span>`:'';
   $('#idaytab').innerHTML='<thead><tr><th>day</th><th class="n">sales</th></tr></thead><tbody>'+list.slice().reverse().map(([k,v])=>`<tr><td>${esc(lab(k))}</td><td class="n">${inr(v)}</td></tr>`).join('')+'</tbody>';
   // where the money goes
-  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['other expenses',xps,'--line'],['your net profit',Math.max(0,netp),'--s1']];
+  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['opex',xps,'--line'],['your net profit',Math.max(0,netp),'--s1']];
   const tot=parts.reduce((a,p)=>a+p[1],0)||1;
   $('#isplit').innerHTML=parts.filter(p=>p[1]>0).map(([l,v,c])=>`<i style="flex:${v};background:var(${c})" data-tip="${esc(l)}: ${esc(inr(v))} (${Math.round(v/tot*100)}%)"></i>`).join('');
   $('#ileg').innerHTML=parts.map(([l,v,c])=>`<div><em style="background:var(${c})"></em><span>${esc(l)}</span><b>${inr(v)}</b><small>${Math.round(v/tot*100)}%</small></div>`).join('');
