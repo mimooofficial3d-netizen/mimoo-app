@@ -482,7 +482,7 @@ const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],
 // Courier tracking moves a parcel along once it has left: in transit, then delivered.
 function trackStage(t){t=String(t||'').toUpperCase();if(!t)return null;if(/DELIVERED/.test(t)&&!/RTO|UNDELIVERED|NOT DELIVERED/.test(t))return 'delivered';if(/TRANSIT|OUT.?FOR.?DELIVERY|PICKUP.?COMPLETED|PICKED|DISPATCH|RTO|NDR|UNDELIVERED|REACHED|HUB/.test(t))return 'transit';return null}
 const rank=s=>STAGES.findIndex(x=>x[0]===s);
-const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
+const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,packProducts:['10270927683890','15603648364850'],shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
 const S={settings:{},settle:{},shipfix:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
 const st=()=>({...DEF,...S.settings});
 const prof=pid=>S.profiles[pid]||{};
@@ -535,7 +535,7 @@ function lines(){
   for(const o of S.orders){
     if(o.cancelledAt)continue;
     for(const li of (o.lineItems&&o.lineItems.nodes)||[]){
-      if(!li.product||String(li.product.vendor).toLowerCase()!=='mimoo')continue;
+      if(!isMimooLine(li))continue;
       const id=tail(li.id),j=S.jobs[id];
       let status=(j&&j.status)||(o.displayFulfillmentStatus==='FULFILLED'?'shipped':'todo');
       const ts=trackStage(S.ship&&S.ship[o.name]&&S.ship[o.name].status);
@@ -568,7 +568,7 @@ function renderStats(L){
   const s=st(),open=L.filter(x=>rank(x.status)<2);
   let mins=0,missing=0;for(const x of open){const m=num(prof(x.pid).minutes);if(!m)missing++;mins+=m*x.qty}
   const units=open.reduce((a,x)=>a+x.qty,0), days=mins/60/(s.daily||20);
-  let rev=0,ords=new Set(),u=0;for(const x of L){rev+=lineNet(x.li);ords.add(x.o.name);u+=x.qty}
+  let rev=0,ords=new Set(),u=0;for(const x of L){rev+=mimooValue(x.li);ords.add(x.o.name);u+=x.qty}
   const lw=lows();
   const tile=(l,b,sub)=>`<div class="stat"><div class="l">${l}</div><b>${b}</b><div class="s">${sub}</div></div>`;
   $('#stats').innerHTML=
@@ -583,7 +583,7 @@ function card(L){
   const photos=attrs.filter(a=>/^https:\/\//.test(a.value)),notes=attrs.filter(a=>!/^https:\/\//.test(a.value));
   const pend=/PENDING|PARTIALLY/.test(L.o.displayFinancialStatus||'');
   return `<article class="job"><div class="jt"><b>${esc(L.o.name)}</b><span>${esc(dateS(L.o.createdAt))}</span></div>
-  <div class="jn">${esc(short(L.li.title))}${L.qty>1?` <em>×${L.qty}</em>`:''}</div>
+  <div class="jn">${esc(itemName(L.li))}${L.qty>1?` <em>×${L.qty}</em>`:''}</div>
   ${L.li.variantTitle?`<div class="jv">${esc(L.li.variantTitle)}</div>`:''}
   <div class="jm">${S.ship&&S.ship[L.o.name]&&S.ship[L.o.name].status?`<b>${esc(String(S.ship[L.o.name].status).toLowerCase().replace(/_/g,' '))}</b> · `:''}${esc((L.o.shippingAddress&&L.o.shippingAddress.city)||'')}${pend?' · <span class="cod">payment pending</span>':''}${m?' · '+esc(hm(m)):''}</div>
   ${notes.map(a=>`<div class="jm"><b>${esc(a.key)}:</b> ${esc(a.value)}</div>`).join('')}
@@ -591,7 +591,7 @@ function card(L){
   <div class="jb">${r>0?`<button data-act="mv" data-id="${esc(L.id)}" data-d="-1" aria-label="move back">◀</button>`:''}${L.status==='printing'?`<button class="bad" data-act="fail" data-id="${esc(L.id)}">failed</button>`:''}${r<STAGES.length-1?`<button class="go" data-act="mv" data-id="${esc(L.id)}" data-d="1">${STAGES[r+1][1]} ▶</button>`:''}</div></article>`;
 }
 function renderBoard(L){
-  const cancelled=S.orders.filter(o=>o.cancelledAt&&(o.lineItems.nodes||[]).some(li=>li.product&&String(li.product.vendor).toLowerCase()==='mimoo')).length;
+  const cancelled=S.orders.filter(o=>o.cancelledAt&&(o.lineItems.nodes||[]).some(isMimooLine)).length;
   $('#qsub').textContent=S.sync==='ok'?(L.length?L.length+' mimoo line items':'')+(cancelled?(L.length?' · ':'')+cancelled+' cancelled order'+(cancelled>1?'s':'')+' hidden':''):'';
   $('#board').innerHTML=STAGES.map(([k,lab])=>{
     let items=L.filter(x=>x.status===k);
@@ -621,7 +621,9 @@ function renderStock(){
 }
 function renderCosts(){
   const parts=Object.entries(S.parts),spools=Object.entries(S.spools);
-  const rows=S.products.map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
+  const packRows=Object.values(S.packs||{}).map(p=>{const vars=(p.variants&&p.variants.nodes)||[];const box=vars.find(v=>/box/i.test(v.title)&&!/without/i.test(v.title));
+    const d=box?packDiff({product:p,variant:box,variantTitle:box.title,quantity:1}).diff:0;return {...p,title:'3D box · '+short(p.title),priceRangeV2:{minVariantPrice:{amount:String(d)}}}});
+  const rows=S.products.concat(packRows).map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
   guard($('#ptable'),()=>{
     $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th><th class="n">magnet cost ₹<br><span style="font-weight:600">all magnets in it</span></th><th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(short(r.p.title))}</b></td>
@@ -725,6 +727,21 @@ function rateOn(key,fallbackKey,when){const t=new Date(when||Date.now()).toISOSt
 function setRate(key,fallbackKey,v){const h=rates(key,fallbackKey);if(num(h[h.length-1].rate)===v)return;h.push({from:new Date().toISOString(),rate:v});field('settings/main',key,h)}
 // What a line really sold for: its price minus every discount on it, including coupon codes
 // that Shopify spreads across the order (discountAllocations).
+// Avara products sold with an optional 3D-printed box made by mimoo (set in settings.packProducts).
+// Only the "with … box" variants count, and mimoo's sale is the price difference over the same item without the box.
+function packIds(){return (Array.isArray(st().packProducts)?st().packProducts:[]).map(String)}
+function isPackLine(li){return !!(li&&li.product&&packIds().includes(tail(li.product.id))&&/box/i.test(String(li.variantTitle||''))&&!/without/i.test(String(li.variantTitle||'')))}
+function isMimooLine(li){return !!(li&&li.product&&(String(li.product.vendor).toLowerCase()==='mimoo'||isPackLine(li)))}
+function packDiff(li){
+  const p=S.packs&&S.packs[tail(li.product.id)];const vars=(p&&p.variants&&p.variants.nodes)||[];
+  const price=num(li.variant&&li.variant.price)||num(li.originalTotalSet&&li.originalTotalSet.shopMoney.amount)/(num(li.quantity)||1);
+  const plain=vars.filter(v=>!/box/i.test(v.title)||/without/i.test(v.title));
+  const col=(String(li.variantTitle||'').match(/gold|silver|bronze|rose|black|white/i)||[])[0];
+  const base=(col&&plain.find(v=>new RegExp(col,'i').test(v.title)))||plain[0];
+  return {price,diff:base?Math.max(0,price-num(base.price)):0};
+}
+function mimooValue(li){if(!isPackLine(li))return lineNet(li);const {price,diff}=packDiff(li);return price?lineNet(li)*diff/price:0}
+function itemName(li){if(!isPackLine(li))return short(li.title);const col=(String(li.variantTitle||'').match(/gold(en)?|silver|bronze/i)||[])[0];return '3D box · '+short(li.title)+(col?' ('+col.toLowerCase()+')':'')}
 function lineNet(li){
   const m=x=>num(x&&x.shopMoney&&x.shopMoney.amount);
   const alloc=(li.discountAllocations||[]).reduce((a,d)=>a+m(d.allocatedAmountSet),0);
@@ -741,14 +758,14 @@ function photosOf(li){
 function didiRows(){
   const s=st(),out=[],g=1+num(s.gst)/100;
   for(const o of S.orders){
-    const mim=((o.lineItems&&o.lineItems.nodes)||[]).filter(li=>li.product&&String(li.product.vendor).toLowerCase()==='mimoo');
+    const mim=((o.lineItems&&o.lineItems.nodes)||[]).filter(isMimooLine);
     if(!mim.length)continue;
     const sh=S.ship[o.name]||{},fx=S.shipfix[tail(o.id)];
     const fixed=fx&&fx.charge!==''&&fx.charge!=null,real=sh.charge!=null,est=!fixed&&!real&&num(sh.est)>0;
     const known=fixed||real||est;
     const charge=fixed?num(fx.charge):real?num(sh.charge):num(sh.est);
     if(o.cancelledAt&&!charge)continue;
-    const items=mim.reduce((a,li)=>a+lineNet(li),0);
+    const items=mim.reduce((a,li)=>a+mimooValue(li),0);
     const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
     const share=sub?Math.min(1,items/sub):1;
     const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
@@ -772,7 +789,7 @@ function didiRows(){
     const settled=!!S.settle[tail(o.id)];
     let state=settled?'done':(cancelled||rto)&&charge?'due':shipped&&earned&&known?'due':'pend';
     let label=settled?'settled':rto?'rto':cancelled?'cancelled':!shipped?'not shipped':!earned?'cod in transit':!known?'add shipping':'due';
-    out.push({mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>short(li.title)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
+    out.push({mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>itemName(li)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
   }
   // Orders taken on WhatsApp / Instagram DM. Avara pays their shipping, box and photos.
   // If the customer paid Avara, mimoo is owed the sale minus those costs; if they paid mimoo, mimoo owes Avara the costs.
@@ -936,7 +953,7 @@ function renderInsights(){
   const toYou=rows.filter(r=>r.saleNote).length;
   $('#isnote').textContent=(netp<0?'you’re losing money in this range. ':'')+(missing?'making cost is missing for some items — add grams and print time in costs & profit. ':'')+(toYou?toYou+' dm order'+(toYou>1?'s were':' was')+' paid to you directly; counted in sales.':'');
   // products
-  const prod={};for(const r of rows)for(const li of r.mim||[]){const name=short(li.title)||'other';const q=num(li.quantity)||1;const p=prod[name]||(prod[name]={q:0,v:0,mk:0,mkn:0});p.q+=q;const v=li.dmProduct?(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale):lineNet(li);p.v+=v;const c=makeCost(li);if(c!=null){p.mk+=c;p.mkn+=q}}
+  const prod={};for(const r of rows)for(const li of r.mim||[]){const name=(li.dmProduct?short(li.title):itemName(li))||'other';const q=num(li.quantity)||1;const p=prod[name]||(prod[name]={q:0,v:0,mk:0,mkn:0});p.q+=q;const v=li.dmProduct?(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale):mimooValue(li);p.v+=v;const c=makeCost(li);if(c!=null){p.mk+=c;p.mkn+=q}}
   const pl=Object.entries(prod).sort((a,b)=>b[1].v-a[1].v),pm=Math.max(1,...pl.map(x=>x[1].v));
   $('#iprod').innerHTML=pl.map(([n,p])=>`<div class="hrow"><span>${esc(n)}<br><small>${p.q} pc${p.q>1?'s':''}${p.mkn?' · makes ~'+inr(p.mk/p.mkn)+' each':''}</small></span><div class="t"><i style="width:${p.v/pm*100}%" data-tip="${esc(n)}: ${esc(inr(p.v))}"></i></div><b>${inr(p.v)}</b></div>`).join('')||'<div class="empty">no sales in this range.</div>';
   // deliveries
@@ -1084,7 +1101,9 @@ async function loadAll(){
   COLLS.forEach(c=>S[c]={});S.settings={};
   (d.data||[]).forEach(r=>localApply(r.coll,r.id,r.data));
   setOrders((o.data||[]).map(r=>r.data));
-  S.products=(p.data||[]).map(r=>r.data).filter(x=>x.status!=='ARCHIVED');
+  const prods=(p.data||[]).map(r=>r.data);
+  S.packs={};prods.filter(x=>x.pack).forEach(x=>S.packs[tail(x.id)]=x);
+  S.products=prods.filter(x=>!x.pack&&x.status!=='ARCHIVED');
   S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
   S.sync='ok';
   // one-time (17 Dec 2026): ₹5 per photo for every order so far; later changes apply to new orders only

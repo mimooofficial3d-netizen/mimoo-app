@@ -68,7 +68,7 @@ const ORDERS = `query($after:String,$q:String){ orders(first:100, after:$after, 
   nodes{ id name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
     subtotalPriceSet{ shopMoney{ amount } } totalShippingPriceSet{ shopMoney{ amount } }
     shippingAddress{ city }
-    lineItems(first:30){ nodes{ id title variantTitle quantity discountedTotalSet{ shopMoney{ amount } } originalTotalSet{ shopMoney{ amount } } discountAllocations{ allocatedAmountSet{ shopMoney{ amount } } } customAttributes{ key value } product{ id vendor } } } }
+    lineItems(first:30){ nodes{ id title variantTitle quantity discountedTotalSet{ shopMoney{ amount } } originalTotalSet{ shopMoney{ amount } } discountAllocations{ allocatedAmountSet{ shopMoney{ amount } } } variant{ id title price } customAttributes{ key value } product{ id vendor } } } }
   pageInfo{ hasNextPage endCursor } } }`;
 const PRODUCTS = `query($after:String,$q:String){ products(first:100, after:$after, query:$q){
   nodes{ id title status priceRangeV2{ minVariantPrice{ amount } } } pageInfo{ hasNextPage endCursor } } }`;
@@ -227,6 +227,10 @@ Deno.serve(async (req) => {
   try {
     const { data: s } = await db.from("docs").select("data").eq("coll", "settings").eq("id", "main").maybeSingle();
     const since = (s?.data as Record<string, string>)?.since || "2026-12-01";
+    // Avara products that can come with a 3D-printed mimoo box; only their "with … box" variants count.
+    const packIds: string[] = (((s?.data as Record<string, unknown>)?.packProducts as string[]) || ["10270927683890", "15603648364850"]).map(String);
+    const isPack = (li: { product?: { id?: string }; variantTitle?: string }) =>
+      !!li.product && packIds.includes(tail(li.product.id || "")) && /box/i.test(li.variantTitle || "") && !/without/i.test(li.variantTitle || "");
 
     // --- Shopify orders that contain mimoo items ---
     if (!STORE) throw new Error("SHOPIFY_STORE secret is missing");
@@ -235,7 +239,7 @@ Deno.serve(async (req) => {
     do {
       const d = await gql(ORDERS, { after, q: `created_at:>=${since}` });
       for (const o of d.orders.nodes) {
-        const mim = (o.lineItems?.nodes || []).some((li: { product?: { vendor?: string } }) => String(li.product?.vendor || "").toLowerCase() === VENDOR);
+        const mim = (o.lineItems?.nodes || []).some((li: { product?: { id?: string; vendor?: string }; variantTitle?: string }) => String(li.product?.vendor || "").toLowerCase() === VENDOR || isPack(li));
         if (mim) rows.push({ id: tail(o.id), name: o.name, created_at: o.createdAt, data: o, synced_at: new Date().toISOString() });
       }
       after = d.orders.pageInfo.hasNextPage ? d.orders.pageInfo.endCursor : null;
@@ -250,6 +254,11 @@ Deno.serve(async (req) => {
       for (const p of d.products.nodes) prods.push({ id: tail(p.id), data: p, synced_at: new Date().toISOString() });
       after = d.products.pageInfo.hasNextPage ? d.products.pageInfo.endCursor : null;
     } while (after && ++pages < 10);
+    if (packIds.length) {
+      const d = await gql(`query($after:String,$q:String){ products(first:50, after:$after, query:$q){ nodes{ id title status variants(first:50){ nodes{ id title price } } } pageInfo{ hasNextPage endCursor } } }`,
+        { after: null, q: packIds.map((x) => `id:${x}`).join(" OR ") });
+      for (const p of d.products.nodes) prods.push({ id: "pack-" + tail(p.id), data: { ...p, pack: true }, synced_at: new Date().toISOString() });
+    }
     if (prods.length) { const { error } = await db.from("products").upsert(prods); if (error) throw error; }
     out.products = prods.length;
     out.shopify = "ok";
