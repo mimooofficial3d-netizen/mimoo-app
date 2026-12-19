@@ -70,7 +70,7 @@ input,select{background:var(--input-bg);border:1px solid var(--line);border-radi
 #syncline .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
 #syncline .dot.ok{background:var(--teal)}#syncline .dot.err{background:var(--berry)}#syncline .dot.load{background:var(--daisy);animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.3}}
-#bottom{position:fixed;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+#bottom{position:fixed;left:0;right:0;bottom:0;z-index:950;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(58px,1fr);overflow-x:auto;scrollbar-width:none;padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
 #bottom a{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;min-height:52px;justify-content:center;color:var(--dim)}
 #bottom a[aria-current=page]{color:var(--text)}
 #bottom a[aria-current=page] svg{background:var(--daisy);border-radius:999px;padding:3px 12px;width:44px;height:26px;color:#3A2430}
@@ -99,7 +99,7 @@ input,select{background:var(--input-bg);border:1px solid var(--line);border-radi
 
 <aside id="side" aria-label="menu">
   <div class="sb-brand"><div class="logo" aria-label="mimoo"><span>m</span><span>i</span><span>m</span><span>o</span><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="#fff" stroke="#3A2430" stroke-width="2"><ellipse cx="20" cy="8" rx="6" ry="8"/><ellipse cx="20" cy="32" rx="6" ry="8"/><ellipse cx="8" cy="20" rx="8" ry="6"/><ellipse cx="32" cy="20" rx="8" ry="6"/><ellipse cx="11.5" cy="11.5" rx="6" ry="7.5" transform="rotate(-45 11.5 11.5)"/><ellipse cx="28.5" cy="28.5" rx="6" ry="7.5" transform="rotate(-45 28.5 28.5)"/><ellipse cx="28.5" cy="11.5" rx="6" ry="7.5" transform="rotate(45 28.5 11.5)"/><ellipse cx="11.5" cy="28.5" rx="6" ry="7.5" transform="rotate(45 11.5 28.5)"/></g><circle cx="20" cy="20" r="8" fill="#FFD45E" stroke="#3A2430" stroke-width="2"/><circle cx="17" cy="19" r="1.2" fill="#3A2430"/><circle cx="23" cy="19" r="1.2" fill="#3A2430"/><path d="M17 22.5q3 2.5 6 0" fill="none" stroke="#3A2430" stroke-width="1.5" stroke-linecap="round"/></svg></div><small>print studio</small></div>
-  <nav class="sb-nav" id="sbnav"><a href="#insights" data-v="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>insights</span></a><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>print queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>filament &amp; parts</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs &amp; profit</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#orders" data-v="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg><span>orders</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara payments</span></a></nav>
+  <nav class="sb-nav" id="sbnav"><a href="#insights" data-v="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>insights</span></a><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>print queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>filament &amp; parts</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs &amp; profit</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#orders" data-v="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg><span>orders</span></a><a href="#expenses" data-v="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>expenses</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara payments</span></a></nav>
   <div class="sb-foot"><span id="who"></span><button id="theme2">switch light / dark</button><button id="signout">sign out</button></div>
 </aside>
 
@@ -364,6 +364,37 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
   </div>
 </div></section>
 
+<style>
+.xform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin-top:12px}
+.xform label{font-size:13px;font-weight:800;display:grid;gap:3px}.xform .wide{grid-column:span 2}
+.xsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.xsum div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.xsum b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Fredoka,sans-serif}.xsum span{font-size:13px;font-weight:700;color:var(--dim)}
+@media(max-width:700px){.xsum{grid-template-columns:minmax(0,1fr)}.xform .wide{grid-column:1/-1}}
+.xcat{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin-top:8px}
+.xcat .t{height:14px;background:var(--panel2);border-radius:999px;overflow:hidden}.xcat .t i{display:block;height:100%;background:var(--peach);border-radius:999px}.xcat b{white-space:nowrap}
+</style>
+<section class="band view" id="v-expenses" style="padding-top:12px"><div class="wrap grid2">
+  <div class="panel">
+    <h2>add an expense</h2><div class="muted">anything mimoo spends money on that isn’t already counted per order — filament, magnets, packaging, printer parts, ads, tools.</div>
+    <form class="xform" id="xform">
+      <label>date<input type="date" name="date" required></label>
+      <label>category<select name="cat"><option>filament</option><option>magnets & parts</option><option>packaging</option><option>printer & tools</option><option>ads & marketing</option><option>photo printing</option><option>software & apps</option><option>electricity</option><option>other</option></select></label>
+      <label class="wide">what was it<input name="desc" placeholder="e.g. 2 × 1 kg PLA matte" required></label>
+      <label>amount ₹<input name="amount" type="number" min="0" step="0.01" required></label>
+      <label>paid by<select name="paidBy"><option value="me">me</option><option value="avara">avara</option></select></label>
+      <input type="hidden" name="id">
+      <div style="display:flex;gap:8px"><button style="background:var(--text);color:var(--bg)" id="xsave">add expense</button><button type="button" id="xcancel" hidden>cancel</button></div>
+    </form>
+    <div class="xsum" id="xsum"></div>
+    <div class="dbar" id="xmonths" style="margin-top:6px"></div>
+    <div class="scroll"><table class="stack" id="xtable" style="margin-top:6px"></table></div>
+  </div>
+  <div class="panel">
+    <h2>by category</h2><div class="muted" id="xcatnote">this month</div>
+    <div id="xcats"></div>
+    <div class="inote" style="font-size:13px;color:var(--dim);margin-top:14px">expenses paid by avara are listed but not taken off your profit. expenses paid by you come off your net profit on the insights tab.</div>
+  </div>
+</div></section>
 <section class="band view" id="v-avara" style="padding-top:12px"><div class="wrap">
   <div class="panel">
     <div class="qhead"><h2>to collect from avara</h2></div>
@@ -385,11 +416,11 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
 #v-insights{--s1:#3BB5A8;--s2:#FF9B54;--s3:#6C8BFF;--s4:#FF7A9C;--s5:#D9A21B;--good:#1f8a5b;--bad:#c2335a}
 html[data-theme=dark] #v-insights{--s1:#2FA89B;--s2:#E57C30;--s3:#6C8BFF;--s4:#F0668C;--s5:#C99212;--good:#5fd19c;--bad:#ff7a9c}
 @media (prefers-color-scheme:dark){html:not([data-theme=light]) #v-insights{--s1:#2FA89B;--s2:#E57C30;--s3:#6C8BFF;--s4:#F0668C;--s5:#C99212;--good:#5fd19c;--bad:#ff7a9c}}
-.ikpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:12px 0 16px}
+.ikpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0 16px}
 .ikpi div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .ikpi b{display:block;font:600 clamp(22px,2.6vw,30px)/1.1 Fredoka,sans-serif;white-space:nowrap}
 .ikpi span{font-size:13px;color:var(--dim);font-weight:700}.ikpi small{display:block;font-size:12px;color:var(--dim)}
-@media(max-width:1100px){.ikpi{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.ikpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.ikpi{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.ikpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .igrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:900px){.igrid{grid-template-columns:minmax(0,1fr)}}
 .igrid .panel h3{font-size:19px;margin-bottom:2px}.igrid .panel .muted{font-size:13px}
 .ibars{display:flex;align-items:flex-end;gap:3px;height:200px;margin-top:14px;border-bottom:1px solid var(--line);position:relative}
@@ -427,7 +458,7 @@ html[data-theme=dark] #v-insights{--s1:#2FA89B;--s2:#E57C30;--s3:#6C8BFF;--s4:#F
 <div id="itip" role="tooltip"></div>
 </main>
 </div>
-<nav id="bottom" aria-label="screens"><a href="#insights" data-v="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>insights</span></a><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>stock</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#orders" data-v="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg><span>orders</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara</span></a></nav>
+<nav id="bottom" aria-label="screens"><a href="#insights" data-v="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>insights</span></a><a href="#queue" data-v="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/></svg><span>queue</span></a><a href="#stock" data-v="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><span>stock</span></a><a href="#costs" data-v="costs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg><span>costs</span></a><a href="#printer" data-v="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M10 7h4v4h-4z"/><path d="M7 17h10"/></svg><span>printer</span></a><a href="#orders" data-v="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg><span>orders</span></a><a href="#expenses" data-v="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>expenses</span></a><a href="#avara" data-v="avara"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg><span>avara</span></a></nav>
 <div id="toast" role="status"></div>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table'),h=t&&t.tHead&&t.tHead.rows[0];c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 <script src="config.js?v=2"></script>
@@ -632,7 +663,7 @@ function renderPrinter(){
   const lab={fail:'failed',maint:'fixed',note:'note'};
   $('#log').innerHTML=lg.map(([id,l])=>`<li><span class="pill ${esc(l.kind)}">${lab[l.kind]||'note'}</span><div>${esc(l.text)}<div class="muted" style="font-size:12px">${esc(new Date(num(l.at)).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}${num(l.grams)?' · '+esc(num(l.grams))+' g':''}${num(l.minutes)?' · '+esc(hm(num(l.minutes))):''}</div></div><button class="x" data-act="del" data-path="logs/${esc(id)}" aria-label="delete entry">✕</button></li>`).join('')||'<li class="empty" style="display:block">nothing logged yet.</li>';
 }
-function renderAll(){const L=lines();renderStats(L);renderBoard(L);renderStock();renderCosts();renderPrinter();renderDidi();renderInsights();}
+function renderAll(){const L=lines();renderStats(L);renderBoard(L);renderStock();renderCosts();renderPrinter();renderDidi();renderInsights();renderExpenses();}
 
 /* ---------- status moves ---------- */
 async function setStatus(L,ns){
@@ -808,6 +839,40 @@ $('#dcopy').addEventListener('click',async()=>{const due=didiRows().filter(r=>r.
 
 
 
+
+/* ---------- expenses ---------- */
+let xmonth=null;
+const monthKey=d=>String(d||'').slice(0,7);
+const monthLab=k=>new Date(k+'-15T12:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+function expensesIn(fromMs,toMs){return Object.values(S.expenses||{}).filter(x=>{const t=new Date((x.date||'')+'T12:00:00').getTime();return t>=fromMs&&t<=toMs})}
+function renderExpenses(){
+  if(!$('#v-expenses'))return;
+  const all=Object.entries(S.expenses||{}).sort((a,b)=>String(b[1].date).localeCompare(String(a[1].date))||num(b[1].at)-num(a[1].at));
+  const thisM=today().slice(0,7);
+  const months=[...new Set([thisM,...all.map(([,x])=>monthKey(x.date))])].filter(Boolean).sort().reverse();
+  if(!xmonth||(xmonth!=='all'&&!months.includes(xmonth)))xmonth=thisM;
+  $('#xmonths').innerHTML=months.slice(0,6).map(m=>`<button class="chip" data-xm="${m}" aria-pressed="${m===xmonth}">${esc(monthLab(m).toLowerCase())}</button>`).join('')+`<button class="chip" data-xm="all" aria-pressed="${xmonth==='all'}">all</button>`;
+  const vis=all.filter(([,x])=>xmonth==='all'||monthKey(x.date)===xmonth);
+  const tot=a=>a.reduce((s2,[,x])=>s2+num(x.amount),0);
+  const mine=vis.filter(([,x])=>x.paidBy!=='avara'),av=vis.filter(([,x])=>x.paidBy==='avara');
+  $('#xsum').innerHTML=`<div><span>${xmonth==='all'?'all time':esc(monthLab(xmonth).toLowerCase())}</span><b>${inr(tot(vis))}</b><span>${vis.length} expense${vis.length===1?'':'s'}</span></div><div><span>paid by you</span><b>${inr(tot(mine))}</b><span>comes off your profit</span></div><div><span>paid by avara</span><b>${inr(tot(av))}</b><span>for the record</span></div>`;
+  guard($('#xtable'),()=>{$('#xtable').innerHTML='<thead><tr><th>date</th><th>category</th><th>what</th><th>paid by</th><th class="n">amount</th><th></th></tr></thead><tbody>'+
+    (vis.map(([id,x])=>`<tr><td>${esc(new Date((x.date||'')+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(x.cat)}</td><td>${esc(x.desc)}</td><td>${x.paidBy==='avara'?'avara':'you'}</td><td class="n"><b>${inr2(num(x.amount))}</b></td><td class="n"><button class="x" data-xedit="${esc(id)}" style="min-height:32px;font-size:13px">edit</button><button class="x" data-act="del" data-path="expenses/${esc(id)}" aria-label="delete expense">✕</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">no expenses here yet.</td></tr>')+'</tbody>';});
+  const cats={};for(const [,x] of vis)cats[x.cat||'other']=(cats[x.cat||'other']||0)+num(x.amount);
+  const cl=Object.entries(cats).sort((a,b)=>b[1]-a[1]),cm=Math.max(1,...cl.map(c=>c[1]));
+  $('#xcatnote').textContent=xmonth==='all'?'all time':monthLab(xmonth).toLowerCase();
+  $('#xcats').innerHTML=cl.map(([c,v])=>`<div class="xcat"><span>${esc(c)}</span><div class="t"><i style="width:${v/cm*100}%"></i></div><b>${inr(v)}</b></div>`).join('')||'<div class="empty">nothing yet.</div>';
+}
+function xReset(){const f=$('#xform');f.reset();f.date.value=today();f.id.value='';$('#xsave').textContent='add expense';$('#xcancel').hidden=true}
+$('#xform').addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=f.id.value||('x'+Date.now());
+  put('expenses/'+id,{date:f.date.value,cat:f.cat.value,desc:f.desc.value.trim(),amount:num(f.amount.value),paidBy:f.paidBy.value,at:Date.now()});
+  toast(f.id.value?'expense updated':'expense added');xmonth=monthKey(f.date.value);xReset()});
+$('#xcancel').addEventListener('click',xReset);
+document.addEventListener('click',e=>{const m=e.target.closest('[data-xm]');if(m){xmonth=m.dataset.xm;renderExpenses();return}
+  const b=e.target.closest('[data-xedit]');if(!b)return;const x=S.expenses[b.dataset.xedit];if(!x)return;const f=$('#xform');
+  for(const k of ['date','cat','desc','amount','paidBy'])f[k].value=x[k]??'';f.id.value=b.dataset.xedit;$('#xsave').textContent='update expense';$('#xcancel').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'})});
+setTimeout(xReset,0);
+
 /* ---------- insights ---------- */
 let irange='all';
 // Cost to make one piece of a product line: filament, power, magnets, other (from costs & profit).
@@ -828,12 +893,13 @@ function renderInsights(){
   const fees=sum('shopFee')+sum('rzp'),ship=sum('mCharge'),extras=sum('extras');
   let make=0,missing=0;for(const r of rows)for(const li of r.mim||[]){const c=makeCost(li);if(c==null)missing++;else make+=c}
   const earn=sales-fees-ship-extras,profit=earn-make;
+  const xps=expensesIn(cut,now+864e5).filter(x=>x.paidBy!=='avara').reduce((a,x)=>a+num(x.amount),0),netp=profit-xps;
   const pieces=rows.reduce((a,r)=>a+(r.mim||[]).reduce((b,li)=>b+(num(li.quantity)||1),0),0);
   const pct=x=>sales?Math.round(x/sales*100)+'%':'—';
   $('#ikpi').innerHTML=[
     ['sales',inr(sales),rows.length+' orders'],['pieces sold',String(pieces),rows.length?'avg '+inr(sales/rows.length)+' an order':''],
     ['you earn',inr(earn),'after fees, shipping, photos & box'],['making cost',inr(make),missing?missing+' item'+(missing>1?'s':'')+' without a cost yet':'filament, power, magnets, other'],
-    ['your profit',inr(profit),'after making cost'],['profit margin',pct(profit),'of sales']
+    ['your profit',inr(profit),'after making cost'],['other expenses',inr(xps),'from the expenses tab'],['net profit',inr(netp),'after everything'],['net margin',pct(netp),'of sales you keep']
   ].map(([l,b,s2])=>`<div><span>${l}</span><b>${esc(b)}</b><small>${esc(s2)}</small></div>`).join('');
   // sales by day
   const days={};for(const r of rows){const d=new Date(r.o.createdAt);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days[k]=(days[k]||0)+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale)}
@@ -845,12 +911,12 @@ function renderInsights(){
   $('#idayx').innerHTML=list.length?`<span>${esc(lab(list[0][0]))}</span><span>top day ${esc(inr(mx))}</span><span>${esc(lab(list[list.length-1][0]))}</span>`:'';
   $('#idaytab').innerHTML='<thead><tr><th>day</th><th class="n">sales</th></tr></thead><tbody>'+list.slice().reverse().map(([k,v])=>`<tr><td>${esc(lab(k))}</td><td class="n">${inr(v)}</td></tr>`).join('')+'</tbody>';
   // where the money goes
-  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['your profit',Math.max(0,profit),'--s1']];
+  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['other expenses',xps,'--line'],['your net profit',Math.max(0,netp),'--s1']];
   const tot=parts.reduce((a,p)=>a+p[1],0)||1;
   $('#isplit').innerHTML=parts.filter(p=>p[1]>0).map(([l,v,c])=>`<i style="flex:${v};background:var(${c})" data-tip="${esc(l)}: ${esc(inr(v))} (${Math.round(v/tot*100)}%)"></i>`).join('');
   $('#ileg').innerHTML=parts.map(([l,v,c])=>`<div><em style="background:var(${c})"></em><span>${esc(l)}</span><b>${inr(v)}</b><small>${Math.round(v/tot*100)}%</small></div>`).join('');
   const toYou=rows.filter(r=>r.saleNote).length;
-  $('#isnote').textContent=(profit<0?'you’re losing money in this range. ':'')+(missing?'making cost is missing for some items — add grams and print time in costs & profit. ':'')+(toYou?toYou+' dm order'+(toYou>1?'s were':' was')+' paid to you directly; counted in sales.':'');
+  $('#isnote').textContent=(netp<0?'you’re losing money in this range. ':'')+(missing?'making cost is missing for some items — add grams and print time in costs & profit. ':'')+(toYou?toYou+' dm order'+(toYou>1?'s were':' was')+' paid to you directly; counted in sales.':'');
   // products
   const prod={};for(const r of rows)for(const li of r.mim||[]){const name=short(li.title)||'other';const q=num(li.quantity)||1;const p=prod[name]||(prod[name]={q:0,v:0,mk:0,mkn:0});p.q+=q;const v=li.dmProduct?(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale):lineNet(li);p.v+=v;const c=makeCost(li);if(c!=null){p.mk+=c;p.mkn+=q}}
   const pl=Object.entries(prod).sort((a,b)=>b[1].v-a[1].v),pm=Math.max(1,...pl.map(x=>x[1].v));
@@ -951,8 +1017,8 @@ $('#dimport').addEventListener('change',async e=>{
 });
 
 /* ---------- screens ---------- */
-const VIEWS=['insights','queue','orders','stock','costs','printer','avara'];
-const TITLES={insights:'insights',queue:'print queue',orders:'orders',stock:'filament & parts',costs:'costs & profit',printer:'printer',avara:'avara payments'};
+const VIEWS=['insights','queue','orders','stock','costs','printer','expenses','avara'];
+const TITLES={expenses:'expenses',insights:'insights',queue:'print queue',orders:'orders',stock:'filament & parts',costs:'costs & profit',printer:'printer',avara:'avara payments'};
 function route(){
   const h=location.hash.slice(1),v=VIEWS.includes(h)?h:(()=>{try{return localStorage.getItem('mimoo-last')}catch(e){return null}})()||'queue';
   VIEWS.forEach(x=>{const el=$('#v-'+x);const on=x===v;if(on&&!el.classList.contains('on')){el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter')}el.classList.toggle('on',on)});
@@ -982,7 +1048,7 @@ function note(kind,msg){$('#syncdot').className='dot '+kind;$('#synctext').textC
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 
 /* ---------- supabase ---------- */
-const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix','dm'];
+const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix','dm','expenses'];
 const C=window.MIMOO_CONFIG||{};
 S.orderMap={};
 function setOrders(rows){S.orderMap={};rows.forEach(o=>{S.orderMap[tail(o.id)]=o});orderList()}
