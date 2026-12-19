@@ -64,6 +64,8 @@ input,select{background:var(--input-bg);border:1px solid var(--line);border-radi
 .save i.saving{background:var(--peach)}.save i.err{background:var(--berry)}
 #appbar button{min-height:40px;padding:6px 12px;font-size:14px;white-space:nowrap;flex:none}
 #syncline{font-size:13px;color:var(--dim);padding:8px max(4vw,14px) 0;display:flex;align-items:flex-start;gap:8px;overflow-wrap:anywhere}#syncline .dot{flex:none;margin-top:6px}
+.dmbox{margin:4px 0 12px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;background:var(--panel2)}.dmbox summary{font-weight:800;cursor:pointer;min-height:32px}
+.dmform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}.dmform label{font-size:13px;font-weight:800;display:grid;gap:3px}.dmform .wide{grid-column:1/-1}
 .impbtn{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:700;cursor:pointer}.impbtn:hover{border-color:var(--text)}.impbtn:focus-within{outline:3px solid var(--blue);outline-offset:2px}
 #syncline .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
 #syncline .dot.ok{background:var(--teal)}#syncline .dot.err{background:var(--berry)}#syncline .dot.load{background:var(--daisy);animation:pulse 1s infinite alternate}
@@ -330,6 +332,24 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
       <button class="chip" data-df="due" aria-pressed="true">due now</button><button class="chip" data-df="pend" aria-pressed="false">waiting</button><button class="chip" data-df="done" aria-pressed="false">settled</button><button class="chip" data-df="all" aria-pressed="false">all</button>
       <span class="sp"></span><label class="impbtn" title="Shipmozo panel → Wallet → Passbook → Export">import shipmozo passbook<input type="file" id="dimport" accept=".csv,.xlsx,.xls" hidden></label><button id="dcopy">copy for whatsapp</button><button id="dsettle">mark all due as settled</button>
     </div>
+    <details id="dmbox" class="dmbox"><summary>+ add a whatsapp / dm order</summary>
+      <form id="dmform" class="dmform">
+        <label>date<input type="date" name="date" required></label>
+        <label>customer<input name="customer" placeholder="name or @handle" required></label>
+        <label>came from<select name="channel"><option>whatsapp</option><option>instagram dm</option><option>other</option></select></label>
+        <label class="wide">product<input name="items" list="dmprods" placeholder="e.g. WebOfUs Mini Photo Book Keychain" required><datalist id="dmprods"></datalist></label>
+        <label>qty<input name="qty" type="number" min="1" value="1"></label>
+        <label>sale ₹<input name="sale" type="number" min="0" step="0.01" required></label>
+        <label>customer paid<select name="paidTo"><option value="avara">to avara</option><option value="me">to me</option></select></label>
+        <label>photos<input name="photos" type="number" min="0" value="0"></label>
+        <label>photo type<select name="photoType"><option value="normal">normal photo</option><option value="flip">flip box photo</option></select></label>
+        <label class="chk" style="align-self:end"><input type="checkbox" name="box" checked> box</label>
+        <label>shipping ₹<input name="shipping" type="number" min="0" step="0.01" placeholder="add once shipped"></label>
+        <label>awb (optional)<input name="awb" placeholder="fills shipping from passbook"></label>
+        <input type="hidden" name="id">
+        <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button style="background:var(--text);color:var(--bg)" id="dmsave">save order</button><button type="button" id="dmcancel">cancel</button></div>
+      </form>
+    </details>
     <div class="scroll"><table class="stack" id="dtable"></table></div>
     <details style="margin-top:14px"><summary style="font-weight:800;cursor:pointer;min-height:32px">how it’s worked out</summary>
       <div class="muted" style="font-size:14px;margin-top:6px">sale = the mimoo items in the order plus their share of any shipping the customer paid. shopify’s third-party fee and razorpay’s fee only apply to prepaid orders (cod is a manual payment, so neither charges on it), each plus gst. the shipmozo charge is everything shipmozo’s wallet debited for that order (freight, cod charge, rto, weight disputes) minus anything it refunded. avara also pays for the box (₹5 per mimoo parcel) and printed photos (₹3 each, counted from the photos the customer uploaded), so those come off too. if a parcel also has avara items, the shipmozo charge, the box and the shipping the customer paid are all split by item value — mimoo pays and gets only its share. an order is “due” once it’s shipped and paid — prepaid at once, cod once delivered.</div>
@@ -649,6 +669,25 @@ function didiRows(){
     let label=settled?'settled':rto?'rto':cancelled?'cancelled':!shipped?'not shipped':!earned?'cod in transit':!known?'add shipping':'due';
     out.push({mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>short(li.title)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
   }
+  // Orders taken on WhatsApp / Instagram DM. Avara pays their shipping, box and photos.
+  // If the customer paid Avara, mimoo is owed the sale minus those costs; if they paid mimoo, mimoo owes Avara the costs.
+  for(const [id,d] of Object.entries(S.dm||{})){
+    const when=d.date?new Date(d.date+'T12:00:00'):new Date(num(d.at)||Date.now());
+    const flip=d.photoType==='flip';
+    const pRate=flip?rateOn('flipRates','flipCost',when):rateOn('photoRates','photoCost',when);
+    const bRate=d.box===false?0:rateOn('boxRates','boxCost',when);
+    const photos=num(d.photos),known=d.shipping!==''&&d.shipping!=null,charge=num(d.shipping);
+    const extras=photos*pRate+bRate,toAvara=d.paidTo!=='me';
+    const sale=toAvara?num(d.sale):0;
+    const net=sale-charge-extras;
+    const settled=!!S.settle['dm_'+id];
+    out.push({dm:true,dmId:id,id:'dm_'+id,o:{name:'DM '+(d.customer||'order'),createdAt:when.toISOString(),id:'dm/'+id},
+      pre:true,payLabel:(d.channel||'dm')+' · paid to '+(toAvara?'avara':'you'),items:(d.items||'')+(num(d.qty)>1?' ×'+num(d.qty):''),
+      sale,saleNote:toAvara?'':'₹'+num(d.sale).toLocaleString('en-IN')+' paid to you',shopFee:0,rzp:0,charge,mCharge:charge,known,fixed:false,est:false,mixed:false,share:1,
+      photos,pRate,extras,net,shipped:true,courier:d.awb?'AWB '+d.awb:'',shipStatus:'',rto:false,
+      state:settled?'done':known?'due':'pend',label:settled?'settled':known?'due':'add shipping'});
+  }
+  out.sort((a,b)=>String(b.o.createdAt).localeCompare(String(a.o.createdAt)));
   return out;
 }
 function renderDidi(){
@@ -660,9 +699,9 @@ function renderDidi(){
   const t=k=>vis.reduce((a,r)=>a+r[k],0);
   const cls={due:'due',pend:'pend',done:'done'};
   guard($('#dtable'),()=>{$('#dtable').innerHTML=`<thead><tr><th>order</th><th>date</th><th>payment</th><th>status</th><th>mimoo items</th><th class="n">sale</th><th class="n">shopify fee</th><th class="n">razorpay fee</th><th class="n">shipmozo</th><th class="n">photos + box</th><th class="n">to collect</th><th>settled</th></tr></thead><tbody>`+
-  (vis.map(r=>`<tr><td><b>${esc(r.o.name)}</b></td><td>${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${r.pre?'prepaid':'cod'}</td>
+  (vis.map(r=>`<tr><td><b>${esc(r.o.name)}</b>${r.dm?`<div style="display:flex;gap:4px;margin-top:4px"><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-dmedit="${esc(r.dmId)}">edit</button><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-act="del" data-path="dm/${esc(r.dmId)}" aria-label="delete this order">✕</button></div>`:''}</td><td>${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(r.payLabel||(r.pre?'prepaid':'cod'))}</td>
    <td><span class="st ${r.rto?'rto':cls[r.state]}">${esc(r.label)}</span>${r.shipStatus?`<div style="font-size:12px;font-weight:800">${esc(r.shipStatus.toLowerCase().replace(/_/g,' '))}</div>`:''}${r.courier?`<div class="muted" style="font-size:12px">${esc(r.courier)}</div>`:''}</td>
-   <td class="it">${esc(r.items)}</td><td class="n">${inr2(r.sale)}</td><td class="n">${r.shopFee?'−'+inr2(r.shopFee):'—'}</td><td class="n">${r.rzp?'−'+inr2(r.rzp):'—'}</td><td class="n"><input class="ship-in${r.known?'':' need'}" type="number" min="0" step="0.01" inputmode="decimal" value="${r.known?esc(Math.round(r.charge*100)/100):''}" placeholder="${r.shipped?'₹ ?':'not yet'}" data-shipfix="${esc(r.id)}" data-name="${esc(r.o.name)}" aria-label="shipmozo charge for ${esc(r.o.name)}">${r.fixed?`<div class="muted" style="font-size:11px">${S.shipfix[r.id]&&S.shipfix[r.id].source==='passbook'?'from passbook':'typed by you'}</div>`:r.est?'<div class="muted" style="font-size:11px">est. from courier rate</div>':''}${r.mixed&&r.known?`<div style="font-size:11px;font-weight:800">mimoo share ${Math.round(r.share*100)}%: −${inr2(r.mCharge)}</div>`:''}</td><td class="n">${r.extras?'−'+inr2(r.extras):'—'}${r.photos?`<div class="muted" style="font-size:12px">${r.photos} photo${r.photos>1?'s':''} + box${r.mixed?' ('+Math.round(r.share*100)+'%)':''}</div>`:''}</td>
+   <td class="it">${esc(r.items)}</td><td class="n">${r.saleNote?`<span class="muted" style="font-size:12px">${esc(r.saleNote)}</span>`:inr2(r.sale)}</td><td class="n">${r.shopFee?'−'+inr2(r.shopFee):'—'}</td><td class="n">${r.rzp?'−'+inr2(r.rzp):'—'}</td><td class="n"><input class="ship-in${r.known?'':' need'}" type="number" min="0" step="0.01" inputmode="decimal" value="${r.known?esc(Math.round(r.charge*100)/100):''}" placeholder="${r.shipped?'₹ ?':'not yet'}" ${r.dm?`data-dmship="${esc(r.dmId)}"`:`data-shipfix="${esc(r.id)}" data-name="${esc(r.o.name)}"`} aria-label="shipmozo charge for ${esc(r.o.name)}">${r.fixed?`<div class="muted" style="font-size:11px">${S.shipfix[r.id]&&S.shipfix[r.id].source==='passbook'?'from passbook':'typed by you'}</div>`:r.est?'<div class="muted" style="font-size:11px">est. from courier rate</div>':''}${r.mixed&&r.known?`<div style="font-size:11px;font-weight:800">mimoo share ${Math.round(r.share*100)}%: −${inr2(r.mCharge)}</div>`:''}</td><td class="n">${r.extras?'−'+inr2(r.extras):'—'}${r.photos?`<div class="muted" style="font-size:12px">${r.photos} photo${r.photos>1?'s':''} + box${r.mixed?' ('+Math.round(r.share*100)+'%)':''}</div>`:''}</td>
    <td class="n"><b class="${r.net<0?'neg':''}">${inr2(r.net)}</b></td>
    <td><label class="chk"><input type="checkbox" data-settle="${esc(r.id)}" data-name="${esc(r.o.name)}" data-net="${r.net.toFixed(2)}"${r.state==='done'?' checked':''}> paid</label></td></tr>`).join('')||`<tr><td colspan="12" class="empty">${S.sync==='ok'?'nothing here.':'loading orders…'}</td></tr>`)+
   `</tbody>${vis.length?`<tfoot><tr><td colspan="5">${vis.length} order${vis.length===1?'':'s'}</td><td class="n">${inr2(t('sale'))}</td><td class="n">−${inr2(t('shopFee'))}</td><td class="n">−${inr2(t('rzp'))}</td><td class="n">−${inr2(t('mCharge'))}</td><td class="n">−${inr2(t('extras'))}</td><td class="n">${inr2(t('net'))}</td><td></td></tr></tfoot>`:''}`;});
@@ -680,9 +719,22 @@ $('#dsettle').addEventListener('click',async e=>{const b=e.currentTarget,due=did
   if(!b.dataset.armed){b.dataset.armed=1;b.textContent='settle '+due.length+' orders?';setTimeout(()=>{delete b.dataset.armed;b.textContent='mark all due as settled'},4000);return}
   delete b.dataset.armed;b.textContent='mark all due as settled';for(const r of due)await put('settle/'+r.id,{order:r.o.name,amount:Math.round(r.net*100)/100,at:Date.now()});toast(due.length+' orders marked settled')});
 $('#dcopy').addEventListener('click',async()=>{const due=didiRows().filter(r=>r.state==='due');
-  const txt='mimoo payout from avara\n'+due.map(r=>`${r.o.name} (${r.pre?'prepaid':'cod'}): sale ${inr2(r.sale)}${r.shopFee?' − shopify '+inr2(r.shopFee):''}${r.rzp?' − razorpay '+inr2(r.rzp):''} − shipping ${inr2(r.mCharge)}${r.mixed?' ('+Math.round(r.share*100)+'% of '+inr2(r.charge)+')':''}${r.est?' (est.)':''}${r.extras?' − '+(r.photos?r.photos+' photos + ':'')+'box '+inr2(r.extras):''} = ${inr2(r.net)}`).join('\n')+'\ntotal: '+inr2(due.reduce((a,r)=>a+r.net,0));
+  const txt='mimoo payout from avara\n'+due.map(r=>`${r.o.name} (${r.payLabel||(r.pre?'prepaid':'cod')}): sale ${r.saleNote||inr2(r.sale)}${r.shopFee?' − shopify '+inr2(r.shopFee):''}${r.rzp?' − razorpay '+inr2(r.rzp):''} − shipping ${inr2(r.mCharge)}${r.mixed?' ('+Math.round(r.share*100)+'% of '+inr2(r.charge)+')':''}${r.est?' (est.)':''}${r.extras?' − '+(r.photos?r.photos+' photos + ':'')+'box '+inr2(r.extras):''} = ${inr2(r.net)}`).join('\n')+'\ntotal: '+inr2(due.reduce((a,r)=>a+r.net,0));
   try{await navigator.clipboard.writeText(txt);toast('copied — paste it in whatsapp')}catch(_){toast('copy was blocked by the browser')}});
 
+
+/* ---------- whatsapp / dm orders ---------- */
+function dmReset(){const f=$('#dmform');f.reset();f.date.value=today();f.id.value='';$('#dmsave').textContent='save order'}
+$('#dmbox').addEventListener('toggle',()=>{if($('#dmbox').open){if(!$('#dmform').id.value)dmReset();$('#dmprods').innerHTML=S.products.map(p=>`<option value="${esc(short(p.title))}">`).join('')}});
+$('#dmform').items.addEventListener('change',e=>{const v=e.target.value;if(/flip/i.test(v))e.target.form.photoType.value='flip';const m=v.match(/(\d+)\s*-?\s*photos?\b/i);if(m&&!num(e.target.form.photos.value))e.target.form.photos.value=m[1];const p=S.products.find(p=>short(p.title)===v);if(p&&!e.target.form.sale.value)e.target.form.sale.value=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount)});
+$('#dmform').addEventListener('submit',e=>{e.preventDefault();const f=e.target,id=f.id.value||('d'+Date.now());
+  put('dm/'+id,{date:f.date.value,customer:f.customer.value.trim(),channel:f.channel.value,items:f.items.value.trim(),qty:num(f.qty.value)||1,sale:num(f.sale.value),paidTo:f.paidTo.value,
+    photos:num(f.photos.value),photoType:f.photoType.value,box:f.box.checked,shipping:f.shipping.value===''?'':num(f.shipping.value),awb:f.awb.value.trim(),at:Date.now()});
+  toast(f.id.value?'order updated':'order added');dmReset();$('#dmbox').open=false});
+$('#dmcancel').addEventListener('click',()=>{dmReset();$('#dmbox').open=false});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dmedit]');if(!b)return;const d=S.dm[b.dataset.dmedit];if(!d)return;const f=$('#dmform');
+  $('#dmbox').open=true;for(const k of ['date','customer','channel','items','qty','sale','paidTo','photos','photoType','shipping','awb'])if(f[k])f[k].value=d[k]??'';f.box.checked=d.box!==false;f.id.value=b.dataset.dmedit;$('#dmsave').textContent='update order';$('#dmbox').scrollIntoView({behavior:'smooth',block:'center'})});
+document.addEventListener('change',e=>{const c=e.target;if(!c.dataset||c.dataset.dmship===undefined)return;put('dm/'+c.dataset.dmship,{shipping:c.value===''?'':num(c.value)},'upd')});
 
 /* ---------- shipmozo passbook import ---------- */
 // Shipmozo's API doesn't share what it charged, so the wallet passbook export fills it in:
@@ -714,7 +766,18 @@ $('#dimport').addEventListener('change',async e=>{
       if(cur0&&num(cur0.charge)===v)continue;
       await put('shipfix/'+id,{order:o.name,charge:v,source:'passbook'});saved++;
     }
-    const found=S.orders.filter(o=>o.name in net).length;
+    // dm orders: match their AWB anywhere in the passbook rows
+    let dmFound=0;
+    for(const [id,d] of Object.entries(S.dm||{})){
+      if(!d.awb)continue;let tot=0,hit=false;
+      for(const r of rows.slice(h+1)){const line=r.join(' ');if(!line.includes(d.awb))continue;hit=true;
+        const n=v=>num(String(v).replace(/[₹,\s]/g,''));let amt=0;
+        if(cDr>=0||cCr>=0)amt=(cDr>=0?n(r[cDr]):0)-(cCr>=0?n(r[cCr]):0);
+        if(!amt&&cAmt>=0){const a=n(r[cAmt]);amt=/credit|refund|received|\bcr\b/i.test(cType>=0?String(r[cType]):line)?-a:a}
+        tot+=amt}
+      if(hit&&num(d.shipping)!==Math.round(tot*100)/100){await put('dm/'+id,{shipping:Math.round(tot*100)/100},'upd');dmFound++}
+    }
+    const found=S.orders.filter(o=>o.name in net).length+dmFound;
     toast(found?`shipping filled in for ${found} mimoo order${found>1?'s':''}`+(saved<found?` (${found-saved} already matched)`:''):`read ${seen} rows, but none were mimoo orders`);
   }catch(err){toast('couldn’t read that file — export it from shipmozo as csv or excel')}
 });
@@ -751,7 +814,7 @@ function note(kind,msg){$('#syncdot').className='dot '+kind;$('#synctext').textC
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 
 /* ---------- supabase ---------- */
-const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix'];
+const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix','dm'];
 const C=window.MIMOO_CONFIG||{};
 S.orderMap={};
 function setOrders(rows){S.orderMap={};rows.forEach(o=>{S.orderMap[tail(o.id)]=o});orderList()}
