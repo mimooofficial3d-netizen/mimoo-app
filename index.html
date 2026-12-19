@@ -393,7 +393,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
   <div class="panel">
     <h2>by category</h2><div class="muted" id="xcatnote">this month</div>
     <div id="xcats"></div>
-    <div class="inote" style="font-size:13px;color:var(--dim);margin-top:14px"><b>materials</b> is stock you print with — filament, magnets, parts. insights compares what you bought with what went into sold pieces, so dead stock and failed prints show up, and nothing is counted twice. <b>opex</b> is running costs — ads, packaging, electricity, software. <b>capex</b> is equipment you keep — a printer, an AMS, tools; it’s shown separately, not taken off profit. expenses avara paid are kept for the record.</div>
+    <div class="inote" style="font-size:13px;color:var(--dim);margin-top:14px"><b>materials</b> is stock you print with — filament, magnets, parts. insights shows what you bought against what went into sold pieces, so you can see how much is still in stock. it isn’t taken off profit twice — the per-piece cost already counts what’s used. <b>opex</b> is running costs — ads, packaging, electricity, software. <b>capex</b> is equipment you keep — a printer, an AMS, tools; it’s shown separately, not taken off profit. expenses avara paid are kept for the record.</div>
   </div>
 </div></section>
 <section class="band view" id="v-avara" style="padding-top:12px"><div class="wrap">
@@ -910,13 +910,14 @@ function renderInsights(){
   // materials that went into sold pieces (filament + magnets from costs & profit)
   let matUsed=0;for(const r of rows)for(const li of r.mim||[]){const m=matCost(li);if(m!=null)matUsed+=m}
   // cash view: swap the per-piece materials estimate for what was actually bought
-  const netp=matBought>0?profit+matUsed-matBought-xps:profit-xps,unused=Math.max(0,matBought-matUsed);
+  // operating profit: profit on what was sold minus running costs; unused stock is kept as something you own
+  const netp=profit-xps,unused=Math.max(0,matBought-matUsed);
   const pieces=rows.reduce((a,r)=>a+(r.mim||[]).reduce((b,li)=>b+(num(li.quantity)||1),0),0);
   const pct=x=>sales?Math.round(x/sales*100)+'%':'—';
   $('#ikpi').innerHTML=[
     ['sales',inr(sales),rows.length+' orders'],['pieces sold',String(pieces),rows.length?'avg '+inr(sales/rows.length)+' an order':''],
     ['you earn',inr(earn),'after fees, shipping, photos & box'],['making cost',inr(make),missing?missing+' item'+(missing>1?'s':'')+' without a cost yet':'filament, power, magnets, other'],
-    ['profit on sales',inr(profit),'after making cost'],['materials',matBought?inr(matBought)+' bought':'—',matBought?'used in sold pieces '+inr(matUsed)+' · in stock or wasted '+inr(unused):'add filament & magnet buys in expenses'],['opex',inr(xps),capex?'running costs · capex '+inr(capex)+' kept separate':'running costs'],['net profit (cash)',inr(netp),pct(netp)+' of sales · after everything you spent']
+    ['profit on sales',inr(profit),'after making cost'],['materials',matBought?inr(matBought)+' bought':'—',matBought?'used in sold pieces '+inr(matUsed)+' · still in stock '+inr(unused):'add filament & magnet buys in expenses'],['opex',inr(xps),capex?'running costs · capex '+inr(capex)+' kept separate':'running costs'],['operating profit',inr(netp),pct(netp)+' of sales · profit on sales minus opex']
   ].map(([l,b,s2])=>`<div><span>${l}</span><b>${esc(b)}</b><small>${esc(s2)}</small></div>`).join('');
   // sales by day
   const days={};for(const r of rows){const d=new Date(r.o.createdAt);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days[k]=(days[k]||0)+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale)}
@@ -928,7 +929,7 @@ function renderInsights(){
   $('#idayx').innerHTML=list.length?`<span>${esc(lab(list[0][0]))}</span><span>top day ${esc(inr(mx))}</span><span>${esc(lab(list[list.length-1][0]))}</span>`:'';
   $('#idaytab').innerHTML='<thead><tr><th>day</th><th class="n">sales</th></tr></thead><tbody>'+list.slice().reverse().map(([k,v])=>`<tr><td>${esc(lab(k))}</td><td class="n">${inr(v)}</td></tr>`).join('')+'</tbody>';
   // where the money goes
-  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['materials still in stock or wasted',matBought?unused:0,'--dim'],['opex',xps,'--line'],['your net profit',Math.max(0,netp),'--s1']];
+  const parts=[['fees (shopify + razorpay)',fees,'--s3'],['shipping',ship,'--s2'],['photos & box',extras,'--s4'],['making cost',make,'--s5'],['opex',xps,'--line'],['your net profit',Math.max(0,netp),'--s1']];
   const tot=parts.reduce((a,p)=>a+p[1],0)||1;
   $('#isplit').innerHTML=parts.filter(p=>p[1]>0).map(([l,v,c])=>`<i style="flex:${v};background:var(${c})" data-tip="${esc(l)}: ${esc(inr(v))} (${Math.round(v/tot*100)}%)"></i>`).join('');
   $('#ileg').innerHTML=parts.map(([l,v,c])=>`<div><em style="background:var(${c})"></em><span>${esc(l)}</span><b>${inr(v)}</b><small>${Math.round(v/tot*100)}%</small></div>`).join('');
