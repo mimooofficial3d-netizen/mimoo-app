@@ -181,6 +181,48 @@ Deno.serve(async (req) => {
   const { data: m } = await db.from("members").select("email").ilike("email", email).maybeSingle();
   if (!m) return json({ error: "this email is not a member of the app" }, 403);
 
+  // ---- Create a WhatsApp / DM order in Shipmozo, so it's tracked automatically from the start ----
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (body.action === "create_dm") {
+    try {
+      const id = String(body.id || "");
+      const { data: row } = await db.from("docs").select("data").eq("coll", "dm").eq("id", id).maybeSingle();
+      const d = (row?.data || {}) as Record<string, unknown>;
+      if (!row) return json({ error: "order not found" }, 404);
+      if (d.awb) return json({ error: "this order is already linked to Shipmozo (" + d.awb + ")" }, 400);
+      const phone = String(d.phone || "").replace(/\D/g, "").slice(-10);
+      const missing = [["phone", /^[6-9]\d{9}$/.test(phone)], ["address", d.address1], ["pincode", /^\d{6}$/.test(String(d.pincode || ""))], ["city", d.city], ["state", d.state]].filter(([, ok]) => !ok).map(([k]) => k);
+      if (missing.length) return json({ error: "add the customer's " + missing.join(", ") + " first" }, 400);
+      const wh = await shipmozo("get-warehouses");
+      const list = Array.isArray(wh) ? wh : [];
+      const w = list.find((x: Record<string, unknown>) => String(x.default).toUpperCase() === "YES") || list[0];
+      if (!w) return json({ error: "couldn't read your Shipmozo pickup address (" + smLastError + ")" }, 400);
+      const qty = Number(d.qty) || 1, sale = Number(d.sale) || 0, cod = d.payment === "cod";
+      const orderId = ("DM" + id).replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+      const res = await shipmozo("push-order", {
+        order_id: orderId,
+        order_date: String(d.date || new Date().toISOString().slice(0, 10)),
+        consignee_name: String(d.customer || "Customer").replace(/^@/, ""),
+        consignee_phone: Number(phone),
+        consignee_address_line_one: String(d.address1),
+        consignee_address_line_two: d.address2 ? String(d.address2) : null,
+        consignee_pin_code: Number(d.pincode),
+        consignee_city: String(d.city),
+        consignee_state: String(d.state),
+        product_detail: [{ name: String(d.items || "mimoo order").slice(0, 100), sku_number: "mimoo", quantity: qty, unit_price: Math.round((sale / qty) * 100) / 100 || 1, product_category: "Other" }],
+        payment_type: cod ? "COD" : "PREPAID",
+        cod_amount: cod ? String(Math.round(sale)) : null,
+        weight: Number(d.weight) || 200, length: 10, width: 10, height: 10,
+        warehouse_id: String(w.id),
+        type_of_package: "SPS",
+      }) as Record<string, unknown> | null;
+      const smId = res ? String(pick(res, ["order_id"]) || "") : "";
+      if (!smId) return json({ error: "Shipmozo didn't accept it: " + smLastError }, 400);
+      await db.from("docs").update({ data: { ...d, awb: smId, smCreated: true }, updated_at: new Date().toISOString() }).eq("coll", "dm").eq("id", id);
+      return json({ ok: true, order_id: smId });
+    } catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+  }
+
   const out = { orders: 0, products: 0, shipments: 0, shipmozo: "", shopify: "" };
   try {
     const { data: s } = await db.from("docs").select("data").eq("coll", "settings").eq("id", "main").maybeSingle();
