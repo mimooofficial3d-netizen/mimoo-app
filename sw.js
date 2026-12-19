@@ -1,6 +1,6 @@
 // Offline support for mimoo print studio.
 // Bump VERSION whenever index.html changes so phones pick up the new build.
-const VERSION = 'mimoo-202612191610';
+const VERSION = 'mimoo-202612191625';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './config.js?v=2', './vendor/supabase.js', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
