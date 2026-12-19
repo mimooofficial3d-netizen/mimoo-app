@@ -137,10 +137,11 @@ td,th{border-color:var(--line)!important}
 </style>
 <style>
 .view{display:none}.view.on{display:block}
-.board{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:14px;padding-bottom:6px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(220px,1fr));gap:14px;padding-bottom:6px}
 .col{background:var(--tint);border-radius:18px;padding:10px;min-height:180px}
 .col h3{font-size:18px;display:flex;justify-content:space-between;align-items:center;padding:6px 8px 10px}
 .col h3 i{font-style:normal;background:var(--card);border:2px solid var(--line);border-radius:999px;font-size:14px;padding:0 9px}
+.col[data-s=transit] h3{color:light-dark(#8a5a00,var(--peach))}.col[data-s=delivered] h3{color:light-dark(#1f7f5f,var(--mint))}.col[data-s=transit] .job{border-left:8px solid var(--peach)!important}.col[data-s=delivered] .job{border-left:8px solid var(--mint)!important}
 .col[data-s=todo] h3{color:light-dark(#9a6b00,var(--daisy))}.col[data-s=printing] h3{color:light-dark(#b8520b,var(--peach))}.col[data-s=printed] h3{color:light-dark(#1f7f5f,var(--mint))}.col[data-s=packed] h3{color:var(--blue)}.col[data-s=shipped] h3{color:var(--teal)}
 .job{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px;box-shadow:3px 3px 0 var(--line)}
 .col[data-s=todo] .job{border-left:8px solid var(--daisy)}.col[data-s=printing] .job{border-left:8px solid var(--peach)}.col[data-s=printed] .job{border-left:8px solid var(--mint)}.col[data-s=packed] .job{border-left:8px solid var(--blue)}.col[data-s=shipped] .job{border-left:8px solid var(--teal)}
@@ -390,7 +391,9 @@ const short=t=>String(t||'').split(/[|\n]/)[0].replace(/[“”"]/g,'').replace(
 const hm=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h '+(m%60?m%60+'m':''):m+'m'};
 const dateS=iso=>new Date(iso).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],['packed','packed'],['shipped','shipped']];
+const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],['packed','packed'],['shipped','shipped'],['transit','in transit'],['delivered','delivered']];
+// Courier tracking moves a parcel along once it has left: in transit, then delivered.
+function trackStage(t){t=String(t||'').toUpperCase();if(!t)return null;if(/DELIVERED/.test(t)&&!/RTO|UNDELIVERED|NOT DELIVERED/.test(t))return 'delivered';if(/TRANSIT|OUT.?FOR.?DELIVERY|PICKUP.?COMPLETED|PICKED|DISPATCH|RTO|NDR|UNDELIVERED|REACHED|HUB/.test(t))return 'transit';return null}
 const rank=s=>STAGES.findIndex(x=>x[0]===s);
 const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
 const S={settings:{},settle:{},shipfix:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
@@ -447,7 +450,9 @@ function lines(){
     for(const li of (o.lineItems&&o.lineItems.nodes)||[]){
       if(!li.product||String(li.product.vendor).toLowerCase()!=='mimoo')continue;
       const id=tail(li.id),j=S.jobs[id];
-      const status=(j&&j.status)||(o.displayFulfillmentStatus==='FULFILLED'?'shipped':'todo');
+      let status=(j&&j.status)||(o.displayFulfillmentStatus==='FULFILLED'?'shipped':'todo');
+      const ts=trackStage(S.ship&&S.ship[o.name]&&S.ship[o.name].status);
+      if(ts&&rank(ts)>rank(status))status=ts;
       const L={id,o,li,status,pid:tail(li.product.id),qty:num(li.quantity)||1};
       out.push(L);S.lineMap[id]=L;
     }
@@ -496,14 +501,14 @@ function card(L){
   <div class="jm">${S.ship&&S.ship[L.o.name]&&S.ship[L.o.name].status?`<b>${esc(String(S.ship[L.o.name].status).toLowerCase().replace(/_/g,' '))}</b> · `:''}${esc((L.o.shippingAddress&&L.o.shippingAddress.city)||'')}${pend?' · <span class="cod">payment pending</span>':''}${m?' · '+esc(hm(m)):''}</div>
   ${notes.map(a=>`<div class="jm"><b>${esc(a.key)}:</b> ${esc(a.value)}</div>`).join('')}
   ${photos.length?`<details><summary>${photos.length} customer photo${photos.length>1?'s':''}</summary><ol>${photos.map(a=>`<li><a href="${esc(a.value)}" target="_blank" rel="noopener">${esc(a.key)}</a></li>`).join('')}</ol></details>`:''}
-  <div class="jb">${r>0?`<button data-act="mv" data-id="${esc(L.id)}" data-d="-1" aria-label="move back">◀</button>`:''}${L.status==='printing'?`<button class="bad" data-act="fail" data-id="${esc(L.id)}">failed</button>`:''}${r<4?`<button class="go" data-act="mv" data-id="${esc(L.id)}" data-d="1">${STAGES[r+1][1]} ▶</button>`:''}</div></article>`;
+  <div class="jb">${r>0?`<button data-act="mv" data-id="${esc(L.id)}" data-d="-1" aria-label="move back">◀</button>`:''}${L.status==='printing'?`<button class="bad" data-act="fail" data-id="${esc(L.id)}">failed</button>`:''}${r<STAGES.length-1?`<button class="go" data-act="mv" data-id="${esc(L.id)}" data-d="1">${STAGES[r+1][1]} ▶</button>`:''}</div></article>`;
 }
 function renderBoard(L){
   const cancelled=S.orders.filter(o=>o.cancelledAt&&(o.lineItems.nodes||[]).some(li=>li.product&&String(li.product.vendor).toLowerCase()==='mimoo')).length;
   $('#qsub').textContent=S.sync==='ok'?(L.length?L.length+' mimoo line items':'')+(cancelled?(L.length?' · ':'')+cancelled+' cancelled order'+(cancelled>1?'s':'')+' hidden':''):'';
   $('#board').innerHTML=STAGES.map(([k,lab])=>{
     let items=L.filter(x=>x.status===k);
-    if(k==='shipped')items=items.slice(0,12);
+    if(k==='shipped'||k==='transit'||k==='delivered')items=items.slice(0,12);
     if(k==='todo')items=items.slice().reverse();
     const msg=k==='todo'?(S.sync==='ok'?'no mimoo orders waiting since '+esc(st().since)+'. new ones land here when you refresh.':'orders appear here once shopify answers.'):'';
     return `<div class="col" data-s="${k}"><h3>${lab}<i>${L.filter(x=>x.status===k).length}</i></h3>${items.map(card).join('')||`<div class="empty">${msg}</div>`}</div>`;
