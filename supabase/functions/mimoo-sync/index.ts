@@ -247,7 +247,48 @@ Deno.serve(async (req) => {
         });
       }
       if (ships.length) { const { error } = await db.from("shipments").upsert(ships); if (error) throw error; }
-      out.shipments = ships.length;
+
+      // WhatsApp / DM orders: found by the Shipmozo order id or AWB typed into the app
+      // (Shipmozo's API can't search by customer name). Gets courier, live status and the
+      // courier-rate estimate the same way as Shopify orders.
+      const { data: dms } = await db.from("docs").select("id,data").eq("coll", "dm");
+      const dmShips: Record<string, unknown>[] = [];
+      for (const row of (dms || []).slice(0, 40)) {
+        const dd = (row.data || {}) as Record<string, unknown>;
+        const ref = String(dd.awb || "").trim();
+        if (!ref) continue;
+        const key = "dm:" + row.id;
+        const k = done.get(key) as { status?: string; est?: number; estc?: string } | undefined;
+        if (k && FINAL.test(k.status || "") && Number(k.est) > 0) continue;
+        let d = await shipmozo(`get-order-detail/${encodeURIComponent(ref)}`);
+        let awb = d ? String(pick(d, ["awb_number", "awb"]) || "") : "";
+        let track = "";
+        if (!d) {
+          const tr = await shipmozo(`track-order?awb_number=${encodeURIComponent(ref)}`);
+          if (tr) {
+            awb = ref; track = String(pick(tr, ["current_status"]) || "");
+            const oid = pick(tr, ["order_id"]);
+            if (oid) d = await shipmozo(`get-order-detail/${encodeURIComponent(String(oid))}`);
+          }
+        } else if (awb) {
+          const tr = await shipmozo(`track-order?awb_number=${encodeURIComponent(awb)}`);
+          track = String(pick(tr, ["current_status"]) || "");
+        }
+        if (!d && !track) { miss("dm order not found in shipmozo", ref); continue; }
+        const courier = d ? String(pick(d, ["courier_company_service", "courier_company", "courier"]) || "") : "";
+        let est: number | null = k && k.estc === courier && Number(k.est) > 0 ? Number(k.est) : null;
+        if (est == null && d && courier) { est = await estimate(d as Record<string, unknown>, courier, Number(dd.sale) || 0); if (est) estimated++; }
+        dmShips.push({
+          ref: key,
+          status: track || String((d && pick(d, ["order_status", "status"])) || ""),
+          awb,
+          charge: null,
+          data: { ...((d || {}) as Record<string, unknown>), courier, est, est_courier: courier },
+          synced_at: new Date().toISOString(),
+        });
+      }
+      if (dmShips.length) { const { error } = await db.from("shipments").upsert(dmShips); if (error) throw error; }
+      out.shipments = ships.length + dmShips.length;
       if (!prefix) out.shipmozo = "SHIPMOZO_ORDER_PREFIX secret is missing";
       else if (checked && !ships.length) out.shipmozo = `couldn't read orders (${smLastError})`;
       else if (ships.length && !withCharge) { out.shipmozo = "ok"; (out as Record<string, unknown>).note = `charges estimated for ${estimated} new parcel(s); import the passbook for exact amounts`; void sampleKeys; }

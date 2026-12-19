@@ -344,7 +344,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
         <label>photo type<select name="photoType"><option value="normal">normal photo</option><option value="flip">flip box photo</option></select></label>
         <label class="chk" style="align-self:end"><input type="checkbox" name="box" checked> box</label>
         <label>shipping ₹<input name="shipping" type="number" min="0" step="0.01" placeholder="add once shipped"></label>
-        <label>awb (optional)<input name="awb" placeholder="fills shipping from passbook"></label>
+        <label>shipmozo order id or awb<input name="awb" placeholder="e.g. 29233SM5358628212"></label>
         <input type="hidden" name="id">
         <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button style="background:var(--text);color:var(--bg)" id="dmsave">save order</button><button type="button" id="dmcancel">cancel</button></div>
       </form>
@@ -689,15 +689,16 @@ function didiRows(){
     const flip=d.photoType==='flip';
     const pRate=flip?rateOn('flipRates','flipCost',when):rateOn('photoRates','photoCost',when);
     const bRate=d.box===false?0:rateOn('boxRates','boxCost',when);
-    const photos=num(d.photos),known=d.shipping!==''&&d.shipping!=null,charge=num(d.shipping);
+    const sh=S.ship['dm:'+id]||{},typed=d.shipping!==''&&d.shipping!=null,est=!typed&&num(sh.est)>0;
+    const photos=num(d.photos),known=typed||est,charge=typed?num(d.shipping):num(sh.est);
     const extras=photos*pRate+bRate,toAvara=d.paidTo!=='me';
     const sale=toAvara?num(d.sale):0;
     const net=sale-charge-extras;
     const settled=!!S.settle['dm_'+id];
     out.push({dm:true,dmId:id,id:'dm_'+id,o:{name:'DM '+(d.customer||'order'),createdAt:when.toISOString(),id:'dm/'+id},
       pre:true,payLabel:(d.channel||'dm')+' · paid to '+(toAvara?'avara':'you'),items:(d.items||'')+(num(d.qty)>1?' ×'+num(d.qty):''),
-      sale,saleNote:toAvara?'':'₹'+num(d.sale).toLocaleString('en-IN')+' paid to you',shopFee:0,rzp:0,charge,mCharge:charge,known,fixed:false,est:false,mixed:false,share:1,
-      photos,pRate,extras,net,shipped:true,courier:d.awb?'AWB '+d.awb:'',shipStatus:'',rto:false,
+      sale,saleNote:toAvara?'':'₹'+num(d.sale).toLocaleString('en-IN')+' paid to you',shopFee:0,rzp:0,charge,mCharge:charge,known,fixed:false,est,mixed:false,share:1,
+      photos,pRate,extras,net,shipped:true,courier:sh.courier||(d.awb?'shipmozo '+d.awb:''),shipStatus:String(sh.status||''),rto:/RTO/i.test(String(sh.status||'')),
       state:settled?'done':known?'due':'pend',label:settled?'settled':known?'due':'add shipping'});
   }
   out.sort((a,b)=>String(b.o.createdAt).localeCompare(String(a.o.createdAt)));
