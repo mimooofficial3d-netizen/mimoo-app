@@ -203,7 +203,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
     </form>
   </div>
   <div class="panel">
-    <h2>parts &amp; packaging</h2><div class="muted">magnets, keyrings, boxes. parts used per product are set in costs and taken off when printed.</div>
+    <h2>parts &amp; packaging</h2><div class="muted">magnets, keyrings, boxes — what you have in stock and when to restock. update the count when you use or buy more.</div>
     <table class="stack" style="margin-top:10px"><thead><tr><th>part</th><th class="n">in stock</th><th class="n">₹ each</th><th class="n">alert at</th><th></th></tr></thead><tbody id="parts"></tbody></table>
     <form class="form" id="fpart">
       <label>part<input name="name" placeholder="e.g. keyring" required></label>
@@ -434,7 +434,7 @@ function cost(p,price){
   const perKg=sp&&num(sp.priceKg)?num(sp.priceKg):s.filKg;
   const fil=num(p.grams)*perKg/1000, pow=num(p.minutes)/60*s.watts/1000*s.kwh;
   let parts=0;for(const [k,q] of Object.entries(p.parts||{}))parts+=num(q)*num(S.parts[k]&&S.parts[k].unitCost);
-  parts+=num(p.extra)+s.pack;
+  parts+=num(p.magnetCost)+num(p.extra)+s.pack;
   const cogs=fil+pow+parts, profit=price-cogs-s.ship;
   return {fil,pow,parts,cogs,sug:cogs*s.mult,profit,margin:price?profit/price:0,perH:num(p.minutes)?profit/(num(p.minutes)/60):null};
 }
@@ -531,12 +531,12 @@ function renderCosts(){
   const parts=Object.entries(S.parts),spools=Object.entries(S.spools);
   const rows=S.products.map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
   guard($('#ptable'),()=>{
-    $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th>${parts.map(([,x])=>`<th class="n">${esc(x.name)}<br><span style="font-weight:600">how many</span></th>`).join('')}<th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
+    $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th><th class="n">magnets ₹<br><span style="font-weight:600">per piece</span></th><th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(short(r.p.title))}</b></td>
       <td class="n"><input type="number" min="0" value="${esc(r.pr.grams??'')}" data-path="profiles/${esc(r.id)}" data-k="grams" aria-label="grams"></td>
       <td class="n"><input type="number" min="0" value="${esc(r.pr.minutes??'')}" data-path="profiles/${esc(r.id)}" data-k="minutes" aria-label="print minutes"></td>
       <td><select data-path="profiles/${esc(r.id)}" data-k="spool" data-raw="1" aria-label="spool"><option value="">default ₹/kg</option>${spools.map(([sid,x])=>`<option value="${esc(sid)}"${r.pr.spool===sid?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
-      ${parts.map(([pid,x])=>`<td class="n"><input type="number" min="0" value="${esc((r.pr.parts||{})[pid]??'')}" data-path="profiles/${esc(r.id)}" data-k="parts.${esc(pid)}" aria-label="${esc(x.name)} per piece"></td>`).join('')}
+      <td class="n"><input type="number" min="0" step="0.5" value="${esc(r.pr.magnetCost??'')}" data-path="profiles/${esc(r.id)}" data-k="magnetCost" aria-label="total magnet cost per piece" placeholder="₹"></td>
       <td class="n"><input type="number" min="0" step="0.5" value="${esc(r.pr.extra??'')}" data-path="profiles/${esc(r.id)}" data-k="extra" aria-label="other cost"></td>
       <td class="n">${num(r.pr.grams)?inr2(r.c.cogs):'—'}</td><td class="n">${num(r.pr.grams)?inr(r.c.sug):'—'}</td><td class="n">${inr(r.price)}</td>
       <td class="n ${r.c.profit<0?'neg':'pos'}">${num(r.pr.grams)?inr(r.c.profit):'—'}</td><td class="n">${num(r.pr.grams)?Math.round(r.c.margin*100)+'%':'—'}</td></tr>`).join('')||`<tr><td colspan="9" class="empty">${S.sync==='ok'?'no products with vendor “mimoo” found in shopify.':'loading products from shopify…'}</td></tr>`)+'</tbody>';
