@@ -329,7 +329,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
     <div class="qhead"><h2>all mimoo orders</h2><span class="muted" id="dnote" role="status"></span></div>
     <div class="muted">shopify orders sync by themselves. add orders from whatsapp or instagram dm below. type a shipping amount into any orange box.</div>
     <div class="dbar" id="ofilter" style="margin-top:12px">
-      <button class="chip" data-of="all" aria-pressed="true">all</button><button class="chip" data-of="shopify" aria-pressed="false">shopify</button><button class="chip" data-of="dm" aria-pressed="false">whatsapp / dm</button><button class="chip" data-of="unshipped" aria-pressed="false">not shipped</button>
+      <button class="chip" data-of="all" aria-pressed="true">all</button><button class="chip" data-of="shopify" aria-pressed="false">shopify</button><button class="chip" data-of="dm" aria-pressed="false">whatsapp / dm</button><button class="chip" data-of="unshipped" aria-pressed="false">not shipped</button><button class="chip" data-of="shipped" aria-pressed="false">shipped</button><button class="chip" data-of="cancelled" aria-pressed="false">cancelled</button>
       <span class="sp"></span><label class="impbtn" title="Shipmozo panel → Wallet → Passbook → Export">import shipmozo passbook<input type="file" id="dimport" accept=".csv,.xlsx,.xls" hidden></label>
     </div>
     <details id="dmbox" class="dmbox"><summary>+ add a whatsapp / dm order</summary>
@@ -483,7 +483,7 @@ const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],
 function trackStage(t){t=String(t||'').toUpperCase();if(!t)return null;if(/DELIVERED/.test(t)&&!/RTO|UNDELIVERED|NOT DELIVERED/.test(t))return 'delivered';if(/TRANSIT|OUT.?FOR.?DELIVERY|PICKUP.?COMPLETED|PICKED|DISPATCH|RTO|NDR|UNDELIVERED|REACHED|HUB/.test(t))return 'transit';return null}
 const rank=s=>STAGES.findIndex(x=>x[0]===s);
 const DEF={kwh:8,watts:120,filKg:1200,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,packProducts:['10270927683890','15603648364850'],shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
-const S={settings:{},settle:{},shipfix:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
+const S={settings:{},settle:{},shipfix:{},cancel:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
 const st=()=>({...DEF,...S.settings});
 const prof=pid=>S.profiles[pid]||{};
 let toastT;
@@ -533,7 +533,7 @@ function cost(p,price){
 function lines(){
   const out=[];S.lineMap={};
   for(const o of S.orders){
-    if(o.cancelledAt)continue;
+    if(o.cancelledAt||(S.cancel||{})[tail(o.id)])continue;
     for(const li of (o.lineItems&&o.lineItems.nodes)||[]){
       if(!isMimooLine(li))continue;
       const id=tail(li.id),j=S.jobs[id];
@@ -764,7 +764,8 @@ function didiRows(){
     const fixed=fx&&fx.charge!==''&&fx.charge!=null,real=sh.charge!=null,est=!fixed&&!real&&num(sh.est)>0;
     const known=fixed||real||est;
     const charge=fixed?num(fx.charge):real?num(sh.charge):num(sh.est);
-    if(o.cancelledAt&&!charge)continue;
+    const myCancel=!!(S.cancel||{})[tail(o.id)];
+    if(o.cancelledAt&&!charge&&!myCancel)continue;
     const items=mim.reduce((a,li)=>a+mimooValue(li),0);
     // 3D boxes for Avara products are sold to Avara at wholesale: no fees, shipping, box or photo costs on them.
     const retail=mim.filter(li=>!isPackLine(li)).reduce((a,li)=>a+mimooValue(li),0),wholesale=items-retail;
@@ -772,7 +773,7 @@ function didiRows(){
     const share=sub?Math.min(1,retail/sub):1;
     const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
     const pre=isPrepaid(o),st0=String(sh.status||'').toUpperCase();
-    const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0);
+    const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0)||myCancel;
     const earned=!cancelled&&(pre||delivered||o.displayFinancialStatus==='PAID');
     const sale=cancelled||(!pre&&rto)?0:items+custShip;
     const feeBase=sale?Math.max(0,sale-wholesale):0;
@@ -790,9 +791,9 @@ function didiRows(){
     const mCharge=charge*share;
     const net=sale-shopFee-rzp-mCharge-extras;
     const settled=!!S.settle[tail(o.id)];
-    let state=settled?'done':(cancelled||rto)&&charge&&!wsOnly?'due':shipped&&earned&&(known||wsOnly)?'due':'pend';
+    let state=settled?'done':cancelled&&!charge?'void':(cancelled||rto)&&charge&&!wsOnly?'due':shipped&&earned&&(known||wsOnly)?'due':'pend';
     let label=settled?'settled':rto?'rto':cancelled?'cancelled':!shipped?'not shipped':!earned?'cod in transit':!known&&!wsOnly?'add shipping':'due';
-    out.push({wsOnly,wholesale,mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>itemName(li)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
+    out.push({cancelled,myCancel,wsOnly,wholesale,mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>itemName(li)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
   }
   // Orders taken on WhatsApp / Instagram DM. Avara pays their shipping, box and photos.
   // If the customer paid Avara, mimoo is owed the sale minus those costs; if they paid mimoo, mimoo owes Avara the costs.
@@ -803,22 +804,23 @@ function didiRows(){
     const bRate=d.box===false?0:rateOn('boxRates','boxCost',when);
     const sh=S.ship['dm:'+id]||{},typed=d.shipping!==''&&d.shipping!=null,est=!typed&&num(sh.est)>0;
     const photos=num(d.photos),known=typed||est,charge=typed?num(d.shipping):num(sh.est);
-    const extras=photos*pRate+bRate,toAvara=d.paidTo!=='me';
-    const sale=toAvara?num(d.sale):0;
+    const dmCancel=!!d.cancelled,dmShipped=!!d.awb||known;
+    const extras=dmCancel&&!d.awb?0:photos*pRate+bRate,toAvara=d.paidTo!=='me';
+    const sale=toAvara&&!dmCancel?num(d.sale):0;
     const net=sale-charge-extras;
     const settled=!!S.settle['dm_'+id];
     out.push({mim:[{title:d.items||'',quantity:num(d.qty)||1,dmProduct:true}],city:d.city||'',dm:true,dmId:id,id:'dm_'+id,o:{name:'DM '+(d.customer||'order'),createdAt:when.toISOString(),id:'dm/'+id},
       pre:true,payLabel:(d.channel||'dm')+' · paid to '+(toAvara?'avara':'you'),items:(d.items||'')+(num(d.qty)>1?' ×'+num(d.qty):''),
       sale,saleNote:toAvara?'':'₹'+num(d.sale).toLocaleString('en-IN')+' paid to you',shopFee:0,rzp:0,charge,mCharge:charge,known,fixed:false,est,mixed:false,share:1,
-      photos,pRate,extras,net,shipped:true,courier:sh.courier||(d.awb?'shipmozo '+d.awb:''),shipStatus:String(sh.status||''),rto:/RTO/i.test(String(sh.status||'')),
-      state:settled?'done':known?'due':'pend',label:settled?'settled':known?'due':'add shipping'});
+      cancelled:dmCancel,myCancel:dmCancel,photos,pRate,extras,net,shipped:dmShipped,courier:sh.courier||(d.awb?'shipmozo '+d.awb:''),shipStatus:String(sh.status||''),rto:/RTO/i.test(String(sh.status||'')),
+      state:settled?'done':dmCancel&&!(charge+extras)?'void':known||dmCancel?'due':'pend',label:settled?'settled':dmCancel?'cancelled':known?'due':'add shipping'});
   }
   out.sort((a,b)=>String(b.o.createdAt).localeCompare(String(a.o.createdAt)));
   return out;
 }
 function shipCell(r){return `<td class="n"><input class="ship-in${r.known?'':' need'}" type="number" min="0" step="0.01" inputmode="decimal" value="${r.known?esc(Math.round(r.charge*100)/100):''}" placeholder="${r.shipped?'₹ ?':'not yet'}" ${r.dm?`data-dmship="${esc(r.dmId)}"`:`data-shipfix="${esc(r.id)}" data-name="${esc(r.o.name)}"`} aria-label="shipmozo charge for ${esc(r.o.name)}">${r.fixed?`<div class="muted" style="font-size:11px">${S.shipfix[r.id]&&S.shipfix[r.id].source==='passbook'?'from passbook':'typed by you'}</div>`:r.est?'<div class="muted" style="font-size:11px">est. from courier rate</div>':''}${r.mixed&&r.known?`<div style="font-size:11px;font-weight:800">mimoo share ${Math.round(r.share*100)}%: −${inr2(r.mCharge)}</div>`:''}</td>`}
 let ofilter='all';
-function rowFull(r){const cls={due:'due',pend:'pend',done:'done'};return `<tr><td><b>${esc(r.o.name)}</b>${r.dm?`<div style="display:flex;gap:4px;margin-top:4px"><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-dmedit="${esc(r.dmId)}">edit</button><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-act="del" data-path="dm/${esc(r.dmId)}" aria-label="delete this order">✕</button></div>${S.dm[r.dmId]&&!S.dm[r.dmId].awb?`<button class="x" style="min-height:30px;padding:2px 8px;font-size:12px;border-color:var(--line)" data-dmpush="${esc(r.dmId)}">send to shipmozo</button>`:''}`:''}</td><td>${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(r.payLabel||(r.pre?'prepaid':'cod'))}</td>
+function rowFull(r){const cls={due:'due',pend:'pend',done:'done',void:'rto'};const cb=r.myCancel?`<button class="x" style="min-height:30px;padding:2px 8px;font-size:12px;border-color:var(--line)" data-uncancel="${esc(r.id)}" data-dm="${r.dm?esc(r.dmId):''}">undo cancel</button>`:r.cancelled?'':`<button class="x" style="min-height:30px;padding:2px 8px;font-size:12px;border-color:var(--line)" data-cancelord="${esc(r.id)}" data-dm="${r.dm?esc(r.dmId):''}" data-name="${esc(r.o.name)}">cancel</button>`;return `<tr${r.cancelled?' style="opacity:.6"':''}><td><b>${esc(r.o.name)}</b>${r.dm?`<div style="display:flex;gap:4px;margin-top:4px"><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-dmedit="${esc(r.dmId)}">edit</button><button class="x" style="min-height:30px;padding:2px 8px;font-size:12px" data-act="del" data-path="dm/${esc(r.dmId)}" aria-label="delete this order">✕</button></div>${S.dm[r.dmId]&&!S.dm[r.dmId].awb?`<button class="x" style="min-height:30px;padding:2px 8px;font-size:12px;border-color:var(--line)" data-dmpush="${esc(r.dmId)}">send to shipmozo</button>`:''}`:''}<div style="margin-top:4px">${cb}</div></td><td>${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))}</td><td>${esc(r.payLabel||(r.pre?'prepaid':'cod'))}</td>
    <td><span class="st ${r.rto?'rto':cls[r.state]}">${esc(r.label)}</span>${r.shipStatus?`<div style="font-size:12px;font-weight:800">${esc(r.shipStatus.toLowerCase().replace(/_/g,' '))}</div>`:''}${r.courier?`<div class="muted" style="font-size:12px">${esc(r.courier)}</div>`:''}</td>
    <td class="it">${esc(r.items)}</td><td class="n">${r.saleNote?`<span class="muted" style="font-size:12px">${esc(r.saleNote)}</span>`:inr2(r.sale)}</td><td class="n">${r.shopFee?'−'+inr2(r.shopFee):'—'}</td><td class="n">${r.rzp?'−'+inr2(r.rzp):'—'}</td>${r.wsOnly?'<td class="n"><span class="muted" style="font-size:12px">avara pays (wholesale)</span></td>':shipCell(r)}<td class="n">${r.extras?'−'+inr2(r.extras):'—'}${r.photos?`<div class="muted" style="font-size:12px">${r.photos} photo${r.photos>1?'s':''} + box${r.mixed?' ('+Math.round(r.share*100)+'%)':''}</div>`:''}</td>
    <td class="n"><b class="${r.net<0?'neg':''}">${inr2(r.net)}</b></td></tr>`;}
@@ -830,13 +832,13 @@ function renderDidi(){
   document.querySelectorAll('[data-of]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.of===ofilter)));
   const cls={due:'due',pend:'pend',done:'done'};
   // orders tab: every order with all its numbers
-  const ov=rows.filter(r=>ofilter==='all'||(ofilter==='dm'?r.dm:ofilter==='shopify'?!r.dm:(!r.dm&&!r.shipped)));
+  const ov=rows.filter(r=>ofilter==='cancelled'?r.cancelled:ofilter==='all'?true:r.cancelled?false:ofilter==='dm'?r.dm:ofilter==='shopify'?!r.dm:ofilter==='shipped'?r.shipped:!r.shipped);
   const t=k=>ov.reduce((a,r)=>a+r[k],0);
   guard($('#otable'),()=>{$('#otable').innerHTML=`<thead><tr><th>order</th><th>date</th><th>payment</th><th>status</th><th>mimoo items</th><th class="n">sale</th><th class="n">shopify fee</th><th class="n">razorpay fee</th><th class="n">shipping</th><th class="n">photos + box</th><th class="n">to collect</th></tr></thead><tbody>`+
     (ov.map(rowFull).join('')||`<tr><td colspan="11" class="empty">${S.sync==='ok'?'nothing here.':'loading orders…'}</td></tr>`)+
     `</tbody>${ov.length?`<tfoot><tr><td colspan="5">${ov.length} order${ov.length===1?'':'s'}</td><td class="n">${inr2(t('sale'))}</td><td class="n">−${inr2(t('shopFee'))}</td><td class="n">−${inr2(t('rzp'))}</td><td class="n">−${inr2(t('mCharge'))}</td><td class="n">−${inr2(t('extras'))}</td><td class="n">${inr2(t('net'))}</td></tr></tfoot>`:''}`;});
   // avara tab: just what's owed and whether it's been paid
-  const vis=rows.filter(r=>dfilter==='all'||r.state===dfilter);
+  const vis=rows.filter(r=>r.state!=='void'&&(dfilter==='all'||r.state===dfilter));
   const vt=k=>vis.reduce((a,r)=>a+r[k],0);
   guard($('#dtable'),()=>{$('#dtable').innerHTML=`<thead><tr><th>order</th><th>date</th><th>payment</th><th>status</th><th>mimoo items</th><th class="n">sale</th><th class="n">shopify fee</th><th class="n">razorpay fee</th><th class="n">shipping</th><th class="n">photos + box</th><th class="n">to collect</th><th>settled</th></tr></thead><tbody>`+
     (vis.map(r=>rowFull(r).replace(/<\/tr>$/,`<td><label class="chk"><input type="checkbox" data-settle="${esc(r.id)}" data-name="${esc(r.o.name)}" data-net="${r.net.toFixed(2)}"${r.state==='done'?' checked':''}> paid</label></td></tr>`)).join('')||`<tr><td colspan="12" class="empty">${S.sync==='ok'?(dfilter==='due'?'nothing due right now.':'nothing here.'):'loading orders…'}</td></tr>`)+
@@ -848,6 +850,12 @@ function renderDidi(){
 }
 document.addEventListener('change',e=>{const i=e.target;if(i.dataset&&i.dataset.rate){if(i.value==='')return;setRate(i.dataset.rate,i.dataset.fk,num(i.value));toast('new price applies to orders from now on')}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-of]');if(b){ofilter=b.dataset.of;renderDidi()}});
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-cancelord]'),u=e.target.closest('[data-uncancel]');
+  if(c){if(!confirm('cancel '+c.dataset.name+'? it leaves the print queue and stops counting as a sale. this only changes the mimoo app, not shopify or shipmozo.'))return;
+    if(c.dataset.dm)put('dm/'+c.dataset.dm,{cancelled:true},'upd');else put('cancel/'+c.dataset.cancelord,{order:c.dataset.name,at:Date.now()});toast('order cancelled');return}
+  if(u){if(u.dataset.dm)put('dm/'+u.dataset.dm,{cancelled:false},'upd');else put('cancel/'+u.dataset.uncancel,null,'del');toast('order restored')}
+});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){dfilter=b.dataset.df;renderDidi()}});
 document.addEventListener('change',e=>{const c=e.target;if(c.dataset&&c.dataset.shipfix!==undefined){put('shipfix/'+c.dataset.shipfix,c.value===''?null:{order:c.dataset.name,charge:num(c.value)},c.value===''?'del':undefined);return}});
 document.addEventListener('change',e=>{const c=e.target;if(!c.dataset||c.dataset.settle===undefined)return;
@@ -1087,7 +1095,7 @@ function note(kind,msg){$('#syncdot').className='dot '+kind;$('#synctext').textC
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 
 /* ---------- supabase ---------- */
-const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix','dm','expenses'];
+const COLLS=['jobs','spools','parts','profiles','maint','logs','settle','shipfix','dm','expenses','cancel'];
 const C=window.MIMOO_CONFIG||{};
 S.orderMap={};
 function setOrders(rows){S.orderMap={};rows.forEach(o=>{S.orderMap[tail(o.id)]=o});orderList()}
