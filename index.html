@@ -407,7 +407,7 @@ td input{min-height:38px;padding:4px 8px;max-width:110px}
     </div>
     <div class="scroll"><table class="stack" id="dtable"></table></div>
     <details style="margin-top:14px"><summary style="font-weight:800;cursor:pointer;min-height:32px">how it’s worked out</summary>
-      <div class="muted" style="font-size:14px;margin-top:6px">sale = the mimoo items in the order plus their share of any shipping the customer paid. shopify’s third-party fee and razorpay’s fee only apply to prepaid orders (cod is a manual payment, so neither charges on it), each plus gst. the shipmozo charge is everything shipmozo’s wallet debited for that order (freight, cod charge, rto, weight disputes) minus anything it refunded. avara also pays for the box and the printed photos (counted from the photos the customer uploaded, or from the product name like “24-photo”), at the prices below, so those come off too. whatsapp / dm orders: avara pays shipping, box and photos; if the customer paid avara you’re owed the sale minus those, if they paid you, you owe avara those costs. if a parcel also has avara items, the shipmozo charge, the box and the shipping the customer paid are all split by item value — mimoo pays and gets only its share. an order is “due” once it’s shipped and paid — prepaid at once, cod once delivered.</div>
+      <div class="muted" style="font-size:14px;margin-top:6px">sale = the mimoo items in the order plus their share of any shipping the customer paid on prepaid orders (the cod fee on cod orders stays with avara). shopify’s third-party fee and razorpay’s fee only apply to prepaid orders (cod is a manual payment, so neither charges on it), each plus gst. the shipmozo charge is everything shipmozo’s wallet debited for that order (freight, cod charge, rto, weight disputes) minus anything it refunded. avara also pays for the box and the printed photos (counted from the photos the customer uploaded, or from the product name like “24-photo”), at the prices below, so those come off too. whatsapp / dm orders: avara pays shipping, box and photos; if the customer paid avara you’re owed the sale minus those, if they paid you, you owe avara those costs. if a parcel also has avara items, the shipmozo charge, the box and the prepaid shipping the customer paid are all split by item value — mimoo pays and gets only its share. an order is “due” once it’s shipped and paid — prepaid at once, cod once delivered.</div>
       <div class="fees" id="dfees"></div>
     </details>
   </div>
@@ -773,8 +773,10 @@ function didiRows(){
     const retail=mim.filter(li=>!isPackLine(li)).reduce((a,li)=>a+mimooValue(li),0),wholesale=items-retail;
     const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
     const share=sub?Math.min(1,items/sub):1,boxShare=sub?Math.min(1,retail/sub):1;
-    const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
-    const pre=isPrepaid(o),st0=String(sh.status||'').toUpperCase();
+    const pre=isPrepaid(o);
+    // the cod fee the customer pays (shown as shipping on cod orders) stays with avara
+    const custShip=pre?num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share:0;
+    const st0=String(sh.status||'').toUpperCase();
     const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0)||myCancel;
     const earned=!cancelled&&(pre||delivered||o.displayFinancialStatus==='PAID');
     const sale=cancelled||(!pre&&rto)?0:items+custShip;
