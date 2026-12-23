@@ -769,16 +769,16 @@ function didiRows(){
     const myCancel=!!(S.cancel||{})[tail(o.id)];
     if(o.cancelledAt&&!charge&&!myCancel)continue;
     const items=mim.reduce((a,li)=>a+mimooValue(li),0);
-    // 3D boxes for Avara products are sold to Avara at wholesale: no fees, shipping, box or photo costs on them.
+    // 3D boxes for Avara products: their price difference shares the parcel's shipping and the prepaid fees by value, but not the box or photo costs.
     const retail=mim.filter(li=>!isPackLine(li)).reduce((a,li)=>a+mimooValue(li),0),wholesale=items-retail;
     const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
-    const share=sub?Math.min(1,retail/sub):1;
+    const share=sub?Math.min(1,items/sub):1,boxShare=sub?Math.min(1,retail/sub):1;
     const custShip=num(o.totalShippingPriceSet&&o.totalShippingPriceSet.shopMoney.amount)*share;
     const pre=isPrepaid(o),st0=String(sh.status||'').toUpperCase();
     const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0)||myCancel;
     const earned=!cancelled&&(pre||delivered||o.displayFinancialStatus==='PAID');
     const sale=cancelled||(!pre&&rto)?0:items+custShip;
-    const feeBase=sale?Math.max(0,sale-wholesale):0;
+    const feeBase=sale;
     const shopFee=pre&&feeBase?feeBase*num(s.shopPct)/100*g:0,rzp=pre&&feeBase?feeBase*num(s.rzpPct)/100*g:0;
     const shipped=!!sh.awb||charge>0||o.displayFulfillmentStatus==='FULFILLED';
     // Flip boxes have their own photo price; every other product uses the normal one.
@@ -787,9 +787,9 @@ function didiRows(){
     const photos=mim.reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
     const made=!(cancelled&&!shipped);
     const pRate=rateOn('photoRates','photoCost',o.createdAt),bRate=rateOn('boxRates','boxCost',o.createdAt);
-    const mixed=retail>0&&share<0.999,wsOnly=retail<=0;
+    const mixed=share<0.999,wsOnly=false;
     const fRate=rateOn('flipRates','flipCost',o.createdAt);
-    const extras=made?(photos-flipPhotos)*pRate+flipPhotos*fRate+bRate*share:0;
+    const extras=made?(photos-flipPhotos)*pRate+flipPhotos*fRate+bRate*boxShare:0;
     const mCharge=charge*share;
     const net=sale-shopFee-rzp-mCharge-extras;
     const settled=!!S.settle[tail(o.id)];
