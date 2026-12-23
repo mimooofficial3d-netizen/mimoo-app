@@ -519,13 +519,13 @@ function field(path,k,v){
 }
 
 /* ---------- money ---------- */
-function cost(p,price){
+function cost(p,price,wholesale){
   const s=st(),sp=p.spool&&S.spools[p.spool];
   const perKg=sp&&num(sp.priceKg)?num(sp.priceKg):s.filKg;
   const fil=num(p.grams)*perKg/1000, pow=num(p.minutes)/60*s.watts/1000*s.kwh;
   let parts=0;for(const [k,q] of Object.entries(p.parts||{}))parts+=num(q)*num(S.parts[k]&&S.parts[k].unitCost);
   parts+=num(p.magnetCost)+num(p.extra)+s.pack;
-  const cogs=fil+pow+parts, profit=price-cogs-s.ship;
+  const cogs=fil+pow+parts, profit=price-cogs-(wholesale?0:s.ship); // 3D boxes are wholesale to Avara: no shipping
   return {fil,pow,parts,cogs,sug:cogs*s.mult,profit,margin:price?profit/price:0,perH:num(p.minutes)?profit/(num(p.minutes)/60):null};
 }
 
@@ -623,7 +623,7 @@ function renderCosts(){
   const parts=Object.entries(S.parts),spools=Object.entries(S.spools);
   const packRows=Object.values(S.packs||{}).map(p=>{const vars=(p.variants&&p.variants.nodes)||[];const box=vars.find(v=>/box/i.test(v.title)&&!/without/i.test(v.title));
     const d=box?packDiff({product:p,variant:box,variantTitle:box.title,quantity:1}).diff:0;return {...p,title:'3D box · '+short(p.title),priceRangeV2:{minVariantPrice:{amount:String(d)}}}});
-  const rows=S.products.concat(packRows).map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price)}});
+  const rows=S.products.concat(packRows).map(p=>{const id=tail(p.id),pr=prof(id),price=num(p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount);return {id,p,pr,price,c:cost(pr,price,!!p.pack)}});
   guard($('#ptable'),()=>{
     $('#ptable').innerHTML=`<thead><tr><th>product</th><th class="n">grams</th><th class="n">minutes</th><th>spool</th><th class="n">magnet cost ₹<br><span style="font-weight:600">all magnets in it</span></th><th class="n">other ₹</th><th class="n">cogs</th><th class="n">${esc(st().mult)}× price</th><th class="n">shop price</th><th class="n">profit / pc</th><th class="n">margin</th></tr></thead><tbody>`+
     (rows.map(r=>`<tr><td><b>${esc(short(r.p.title))}</b></td>
