@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
     const { data: s } = await db.from("docs").select("data").eq("coll", "settings").eq("id", "main").maybeSingle();
     const since = (s?.data as Record<string, string>)?.since || "2026-12-01";
     // Avara products that can come with a 3D-printed mimoo box; only their "with … box" variants count.
-    const packIds: string[] = (((s?.data as Record<string, unknown>)?.packProducts as string[]) || ["10270927683890", "15603648364850", "10094783332658"]).map(String);
+    const packIds: string[] = (((s?.data as Record<string, unknown>)?.packProducts as string[]) || ["10270927683890", "15603648364850", "10094783332658", "15608495014194"]).map(String);
     const isPack = (li: { product?: { id?: string }; variantTitle?: string }) =>
       !!li.product && packIds.includes(tail(li.product.id || "")) && /box/i.test(li.variantTitle || "") && !/without/i.test(li.variantTitle || "");
 

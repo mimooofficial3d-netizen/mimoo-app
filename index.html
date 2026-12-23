@@ -482,7 +482,9 @@ const STAGES=[['todo','to print'],['printing','printing'],['printed','printed'],
 // Courier tracking moves a parcel along once it has left: in transit, then delivered.
 function trackStage(t){t=String(t||'').toUpperCase();if(!t)return null;if(/DELIVERED/.test(t)&&!/RTO|UNDELIVERED|NOT DELIVERED/.test(t))return 'delivered';if(/TRANSIT|OUT.?FOR.?DELIVERY|PICKUP.?COMPLETED|PICKED|DISPATCH|RTO|NDR|UNDELIVERED|REACHED|HUB/.test(t))return 'transit';return null}
 const rank=s=>STAGES.findIndex(x=>x[0]===s);
-const DEF={kwh:8,watts:120,filKg:650,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,packProducts:['10270927683890','15603648364850','10094783332658'],shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
+// starting costs for 3D boxes: batman ring box, rose ring box
+const PACK_SEED={'10094783332658':{grams:42,magnetCost:12},'15608495014194':{grams:52,minutes:162}};
+const DEF={kwh:8,watts:120,filKg:650,mult:5,ship:70,pack:0,daily:20,baseH:0,since:'2026-12-01',lowG:150,packProducts:['10270927683890','15603648364850','10094783332658','15608495014194'],shopPct:2,rzpPct:2,gst:18,photoCost:3,boxCost:5,flipCost:10};
 const S={settings:{},settle:{},shipfix:{},cancel:{},ship:{},jobs:{},spools:{},parts:{},profiles:{},maint:{},logs:{},orders:[],products:[],lineMap:{},db:null,mcp:null,sync:'idle'};
 const st=()=>({...DEF,...S.settings});
 const prof=pid=>S.profiles[pid]||{};
@@ -1118,11 +1120,10 @@ async function loadAll(){
   S.products=prods.filter(x=>!x.pack&&x.status!=='ARCHIVED');
   S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
   S.sync='ok';
-  // Batman ring box (3D printed by mimoo): make sure the sync knows it, and seed its costs once.
-  // one-time (23 Dec 2026): filament costs ₹650/kg
-  if(d.data&&d.data.length&&!S.settings.fil650)put('settings/main',{...S.settings,filKg:650,fil650:true});
-  if(d.data&&d.data.length&&!S.settings.batBox1){const ids=[...new Set([...packIds(),...DEF.packProducts])];put('settings/main',{...S.settings,packProducts:ids,batBox1:true});
-    if(!S.profiles['10094783332658'])put('profiles/10094783332658',{grams:42,magnetCost:12});}
+  // 3D-printed boxes for Avara products: make sure the sync knows every one, and seed each box's costs once.
+  if(d.data&&d.data.length){const have=(Array.isArray(S.settings.packProducts)?S.settings.packProducts:[]).map(String),miss=DEF.packProducts.filter(x=>!have.includes(x));
+    if(miss.length)put('settings/main',{...S.settings,packProducts:[...have,...miss]});
+    for(const [pid,pr] of Object.entries(PACK_SEED))if(!S.profiles[pid])put('profiles/'+pid,pr);}
   // one-time (17 Dec 2026): ₹5 per photo for every order so far; later changes apply to new orders only
   if(d.data&&d.data.length&&!S.settings.photoFix1)put('settings/main',{...st(),photoRates:[{from:'2000-01-01T00:00:00Z',rate:5}],photoFix1:true});
   const r=run.data&&run.data[0];
