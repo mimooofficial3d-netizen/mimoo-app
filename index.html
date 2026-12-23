@@ -1120,6 +1120,8 @@ async function loadAll(){
   S.products=prods.filter(x=>!x.pack&&x.status!=='ARCHIVED');
   S.ship={};(sh.data||[]).forEach(r=>S.ship[r.ref]=r);
   S.sync='ok';
+  // one-time (23 Dec 2026): filament costs ₹650/kg
+  if(d.data&&d.data.length&&!S.settings.fil650)put('settings/main',{...S.settings,filKg:650,fil650:true});
   // 3D-printed boxes for Avara products: make sure the sync knows every one, and seed each box's costs once.
   if(d.data&&d.data.length){const have=(Array.isArray(S.settings.packProducts)?S.settings.packProducts:[]).map(String),miss=DEF.packProducts.filter(x=>!have.includes(x));
     if(miss.length)put('settings/main',{...S.settings,packProducts:[...have,...miss]});
