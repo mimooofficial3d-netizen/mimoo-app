@@ -724,6 +724,8 @@ let dfilter='due';
 const isPrepaid=o=>{const g=o.paymentGatewayNames||[];return g.length>0&&!g.some(x=>/cash on delivery|\bcod\b/i.test(x))};
 function shipKey(id){const m=String(id||'').match(/XT(\d+)$/);return m?'#'+m[1]:null}
 // Price history: each change applies to orders placed from that moment on; older orders keep their old price.
+// Heart, Spiderman-Gwen and Batman photo books have their own photo price.
+function isBook(t){return /heart\s*book|webofus|spider|gwen|bat\s*book|batman/i.test(String(t||''))}
 function rates(key,fallbackKey){const s=st();const h=Array.isArray(s[key])?s[key].slice():[];if(!h.length)h.push({from:'2000-01-01T00:00:00Z',rate:num(s[fallbackKey])});return h.sort((a,b)=>String(a.from).localeCompare(String(b.from)))}
 function rateOn(key,fallbackKey,when){const t=new Date(when||Date.now()).toISOString();let r=null;for(const x of rates(key,fallbackKey))if(String(x.from)<=t)r=x;return num((r||rates(key,fallbackKey)[0]).rate)}
 function setRate(key,fallbackKey,v){const h=rates(key,fallbackKey);if(num(h[h.length-1].rate)===v)return;h.push({from:new Date().toISOString(),rate:v});field('settings/main',key,h)}
@@ -786,12 +788,14 @@ function didiRows(){
     // Flip boxes have their own photo price; every other product uses the normal one.
     const isFlip=li=>/flip/i.test(String(li.title||''));
     const flipPhotos=mim.filter(isFlip).reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
+    const bookPhotos=mim.filter(li=>!isFlip(li)&&isBook(li.title)).reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
+    const bkRate=rateOn('bookRates','photoCost',o.createdAt);
     const photos=mim.reduce((a,li)=>a+photosOf(li)*(num(li.quantity)||1),0);
     const made=!(cancelled&&!shipped);
     const pRate=rateOn('photoRates','photoCost',o.createdAt),bRate=rateOn('boxRates','boxCost',o.createdAt);
     const mixed=share<0.999,wsOnly=false;
     const fRate=rateOn('flipRates','flipCost',o.createdAt);
-    const extras=made?(photos-flipPhotos)*pRate+flipPhotos*fRate+bRate*boxShare:0;
+    const extras=made?(photos-flipPhotos-bookPhotos)*pRate+bookPhotos*bkRate+flipPhotos*fRate+bRate*boxShare:0;
     const mCharge=charge*share;
     const net=sale-shopFee-rzp-mCharge-extras;
     const settled=!!S.settle[tail(o.id)];
@@ -804,7 +808,7 @@ function didiRows(){
   for(const [id,d] of Object.entries(S.dm||{})){
     const when=d.date?new Date(d.date+'T12:00:00'):new Date(num(d.at)||Date.now());
     const flip=d.photoType==='flip';
-    const pRate=flip?rateOn('flipRates','flipCost',when):rateOn('photoRates','photoCost',when);
+    const pRate=flip?rateOn('flipRates','flipCost',when):isBook(d.items)?rateOn('bookRates','photoCost',when):rateOn('photoRates','photoCost',when);
     const bRate=d.box===false?0:rateOn('boxRates','boxCost',when);
     const sh=S.ship['dm:'+id]||{},typed=d.shipping!==''&&d.shipping!=null,est=!typed&&num(sh.est)>0;
     const photos=num(d.photos),known=typed||est,charge=typed?num(d.shipping):num(sh.est);
@@ -850,7 +854,7 @@ function renderDidi(){
   guard($('#dfees'),()=>{const s=st(),f=(k,l,a)=>`<label>${l}<input ${a} value="${esc(s[k])}" data-path="settings/main" data-k="${k}"></label>`;
     const rf=(key,fk,l)=>{const h=rates(key,fk),cur=h[h.length-1],prev=h.length>1?h[h.length-2]:null;
       return `<label>${l}<input type="number" step="0.5" min="0" value="${esc(num(cur.rate))}" data-rate="${key}" data-fk="${fk}"><span class="muted" style="font-weight:600;font-size:12px">${prev?`since ${esc(new Date(cur.from).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} · earlier orders ₹${esc(num(prev.rate))}`:'applies to all orders so far'} · a change only affects new orders</span></label>`};
-    $('#dfees').innerHTML=f('shopPct','shopify fee % (basic plan)','type="number" step="0.1" min="0"')+f('rzpPct','razorpay fee %','type="number" step="0.01" min="0"')+f('gst','gst on fees %','type="number" min="0"')+rf('photoRates','photoCost','₹ per printed photo')+rf('flipRates','flipCost','₹ per photo — flip box')+rf('boxRates','boxCost','₹ box per parcel');});
+    $('#dfees').innerHTML=f('shopPct','shopify fee % (basic plan)','type="number" step="0.1" min="0"')+f('rzpPct','razorpay fee %','type="number" step="0.01" min="0"')+f('gst','gst on fees %','type="number" min="0"')+rf('photoRates','photoCost','₹ per printed photo')+rf('bookRates','photoCost','₹ per photo — heart / spiderman-gwen / batman books')+rf('flipRates','flipCost','₹ per photo — flip box')+rf('boxRates','boxCost','₹ box per parcel');});
 }
 document.addEventListener('change',e=>{const i=e.target;if(i.dataset&&i.dataset.rate){if(i.value==='')return;setRate(i.dataset.rate,i.dataset.fk,num(i.value));toast('new price applies to orders from now on')}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-of]');if(b){ofilter=b.dataset.of;renderDidi()}});
@@ -1128,6 +1132,9 @@ async function loadAll(){
   if(d.data&&d.data.length){const have=(Array.isArray(S.settings.packProducts)?S.settings.packProducts:[]).map(String),miss=DEF.packProducts.filter(x=>!have.includes(x));
     if(miss.length)put('settings/main',{...S.settings,packProducts:[...have,...miss]});
     for(const [pid,pr] of Object.entries(PACK_SEED))if(!S.profiles[pid])put('profiles/'+pid,pr);}
+  // one-time (27 Dec 2026): from now, photo books ₹2 a photo and the Rewind flip box ₹9 a photo; earlier orders keep their old prices
+  if(d.data&&d.data.length&&!S.settings.rate1227){const cut='2026-12-27T15:00:00Z',keep=(k,f)=>rates(k,f).filter(x=>String(x.from)<cut);
+    put('settings/main',{...S.settings,bookRates:[...keep('photoRates','photoCost'),{from:cut,rate:2}],flipRates:[...keep('flipRates','flipCost'),{from:cut,rate:9}],rate1227:true});}
   // one-time (17 Dec 2026): ₹5 per photo for every order so far; later changes apply to new orders only
   if(d.data&&d.data.length&&!S.settings.photoFix1)put('settings/main',{...st(),photoRates:[{from:'2000-01-01T00:00:00Z',rate:5}],photoFix1:true});
   const r=run.data&&run.data[0];
