@@ -1132,6 +1132,9 @@ async function loadAll(){
   if(d.data&&d.data.length){const have=(Array.isArray(S.settings.packProducts)?S.settings.packProducts:[]).map(String),miss=DEF.packProducts.filter(x=>!have.includes(x));
     if(miss.length)put('settings/main',{...S.settings,packProducts:[...have,...miss]});
     for(const [pid,pr] of Object.entries(PACK_SEED))if(!S.profiles[pid])put('profiles/'+pid,pr);}
+  // one-time (27 Dec 2026, revised again): photo books are ₹3 a photo for orders from 25 Dec (IST)
+  if(d.data&&d.data.length&&!S.settings.book3){const cut='2026-12-24T18:30:00Z',keep=(k,f)=>rates(k,f).filter(x=>String(x.from)<cut);
+    put('settings/main',{...S.settings,bookRates:[...keep('photoRates','photoCost'),{from:cut,rate:3}],flipRates:[...keep('flipRates','flipCost'),{from:cut,rate:9}],rate1227:true,rate1225:true,book3:true});}
   // one-time (27 Dec 2026, revised): the new photo prices start with orders from 25 Dec (IST); earlier orders keep their old prices
   if(d.data&&d.data.length&&!S.settings.rate1225){const cut='2026-12-24T18:30:00Z',keep=(k,f)=>rates(k,f).filter(x=>String(x.from)<cut);
     put('settings/main',{...S.settings,bookRates:[...keep('photoRates','photoCost'),{from:cut,rate:2}],flipRates:[...keep('flipRates','flipCost'),{from:cut,rate:9}],rate1227:true,rate1225:true});}
