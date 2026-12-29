@@ -760,8 +760,13 @@ function packDiff(li){
   const base=(col&&plain.find(v=>new RegExp(col,'i').test(v.title)))||plain[0];
   return {price,diff:base?Math.max(0,price-num(base.price)):0};
 }
-function mimooValue(li){if(!isPackLine(li))return lineNet(li);const {price,diff}=packDiff(li);return price?lineNet(li)*diff/price:0}
-function itemName(li){if(!isPackLine(li))return short(li.title);const col=(String(li.variantTitle||'').match(/gold(en)?|silver|bronze/i)||[])[0];return '3D box · '+short(li.title)+(col?' ('+col.toLowerCase()+')':'')}
+// A guardian bell added to a mimoo product (e.g. HisRide "Silver bell") is Avara's: mimoo keeps only the price of the no-bell version.
+function isBellAddon(li){return /\b(bronze|silver|gold(en)?)\s+bell\b/i.test(String(li.variantTitle||''))&&!/no bell/i.test(String(li.variantTitle||''))}
+function bellBase(li){const p=(S.products||[]).find(x=>tail(x.id)===tail(li.product&&li.product.id));return num(p&&p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount)}
+function mimooValue(li){if(!isPackLine(li)){const v=lineNet(li);if(!isBellAddon(li))return v;
+    const price=num(li.variant&&li.variant.price)||num(li.originalTotalSet&&li.originalTotalSet.shopMoney.amount)/(num(li.quantity)||1),base=bellBase(li);
+    return price&&base?v*Math.min(1,base/price):v}const {price,diff}=packDiff(li);return price?lineNet(li)*diff/price:0}
+function itemName(li){if(!isPackLine(li))return short(li.title)+(isBellAddon(li)?' (bell is avara’s)':'');const col=(String(li.variantTitle||'').match(/gold(en)?|silver|bronze/i)||[])[0];return '3D box · '+short(li.title)+(col?' ('+col.toLowerCase()+')':'')}
 function lineNet(li){
   const m=x=>num(x&&x.shopMoney&&x.shopMoney.amount);
   const alloc=(li.discountAllocations||[]).reduce((a,d)=>a+m(d.allocatedAmountSet),0);
