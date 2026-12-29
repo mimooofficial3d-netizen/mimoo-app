@@ -1009,7 +1009,8 @@ function renderInsights(){
   $('#ikpi').innerHTML=[
     ['sales',inr(sales),rows.length+' orders'],['pieces sold',String(pieces),rows.length?'avg '+inr(sales/rows.length)+' an order':''],
     ['you earn',inr(earn),'after fees, shipping, photos & box'],['making cost',inr(make),missing?missing+' item'+(missing>1?'s':'')+' without a cost yet':'filament, power, magnets, other'],
-    ['profit on sales',inr(profit),'after making cost'],['materials',matBought?inr(matBought)+' bought':'—',matBought?'used in sold pieces '+inr(matUsed)+' · still in stock '+inr(unused):'add filament & magnet buys in expenses'],['opex',inr(xps),capex?'running costs · capex '+inr(capex)+' kept separate':'running costs'],['operating profit',inr(netp),pct(netp)+' of sales · profit on sales minus opex']
+    ['profit on sales',inr(profit),'after making cost'],['materials',matBought?inr(matBought)+' bought':'—',matBought?'used in sold pieces '+inr(matUsed)+' · still in stock '+inr(unused):'add filament & magnet buys in expenses'],['opex',inr(xps),capex?'running costs · capex '+inr(capex)+' kept separate':'running costs'],['operating profit',inr(netp),pct(netp)+' of sales · profit on sales minus opex'],
+    ['gross margin',pct(profit),'profit on sales ÷ sales · after fees, shipping, photos, box & making cost'],['net margin',pct(netp),'operating profit ÷ sales · after opex too (capex and tax not included)']
   ].map(([l,b,s2])=>`<div><span>${l}</span><b>${esc(b)}</b><small>${esc(s2)}</small></div>`).join('');
   // sales by day
   const days={};for(const r of rows){const d=new Date(r.o.createdAt);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days[k]=(days[k]||0)+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale)}
