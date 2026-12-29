@@ -140,19 +140,21 @@ const norm = (s: unknown) => String(s || "").toLowerCase().replace(/[^a-z0-9.]+/
 const why: Record<string, number> = {};
 let whyDetail = "";
 const miss = (k: string, detail = "") => { why[k] = (why[k] || 0) + 1; if (detail && !whyDetail) whyDetail = detail; return null; };
-async function estimate(d: Record<string, unknown>, courier: string, shopTotal = 0): Promise<number | null> {
+async function estimate(d: Record<string, unknown>, courier: string, shopTotal = 0, codHint = false): Promise<number | null> {
   if (!courier) return miss("no courier yet");
   const pickup = pick(d.pickup_details ?? d, ["pin_code", "pickup_pincode", "pickup_pin_code", "pincode", "zipcode"]) ?? env("SHIPMOZO_PICKUP_PINCODE", "208011");
   const delivery = d.shipping_zipcode ?? d.shipping_pincode ?? d.shipping_pin_code ?? pick(d, ["shipping_zipcode", "consignee_pin_code", "billing_zipcode"]);
   if (!delivery) return miss("no delivery pincode", "fields: " + Object.keys(d).join(",").slice(0, 200));
-  const cod = /cod/i.test(String(d.payment_type || ""));
+  // COD parcels carry an extra COD charge, so ask for a COD quote whenever either side says it is COD
+  const codAmt = Number(pick(d, ["collectable_amount", "cod_amount"])) || 0;
+  const cod = codHint || codAmt > 0 || /\bcod\b|cash/i.test(String(pick(d, ["payment_type", "payment_mode", "payment_method", "order_type"]) || ""));
   const total = Math.round(Number(String(d.order_total ?? "").replace(/[^0-9.]/g, "")) || Number(pick(d, ["price", "amount"])) || shopTotal || 0) || 1;
   const weight = Number(d.weight) || 200;
   const L = Number(pick(d, ["length"])) || 10, W = Number(pick(d, ["width", "breadth"])) || 10, H = Number(pick(d, ["height"])) || 10;
   const rates = await shipmozo("rate-calculator", {
     pickup_pincode: Number(pickup), delivery_pincode: Number(delivery),
     payment_type: cod ? "COD" : "PREPAID", shipment_type: "FORWARD",
-    order_amount: total, cod_amount: cod ? Math.round(Number(d.collectable_amount) || total) : undefined,
+    order_amount: total, cod_amount: cod ? Math.round(codAmt || total) : undefined,
     type_of_package: "SPS", rov_type: "ROV_OWNER", weight: Math.max(weight, Number(d.volumetric_weight) || 0),
     dimensions: [{ no_of_box: "1", length: String(L), width: String(W), height: String(H) }],
   });
@@ -266,9 +268,9 @@ Deno.serve(async (req) => {
     // --- Shipmozo: status and charge for each order not yet finished ---
     if (env("SHIPMOZO_PUBLIC_KEY") && env("SHIPMOZO_PRIVATE_KEY")) {
       const prefix = env("SHIPMOZO_ORDER_PREFIX");
-      const { data: known } = await db.from("shipments").select("ref,status,charge,est:data->est,estc:data->>est_courier");
+      const { data: known } = await db.from("shipments").select("ref,status,charge,est:data->est,estc:data->>est_courier,estv:data->>est_v");
       const done = new Map((known || []).map((k) => [k.ref, k]));
-      const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || (k.charge == null && !(Number((k as { est?: number }).est) > 0)); }).slice(0, 60);
+      const todo = rows.filter((r) => { const k = done.get(r.name as string); return !k || !FINAL.test(k.status || "") || (k.charge == null && (!(Number((k as { est?: number }).est) > 0) || (k as { estv?: string }).estv !== "2")); }).slice(0, 60);
       const ships: Record<string, unknown>[] = [];
       let checked = 0, withCharge = 0, estimated = 0, sampleKeys = "";
       for (const r of todo) {
@@ -284,16 +286,18 @@ Deno.serve(async (req) => {
         const awb = String(pick(d, ["awb_number", "awb"]) || "");
         let track = "";
         if (awb) { const tr = await shipmozo(`track-order?awb_number=${encodeURIComponent(awb)}`); track = String(pick(tr, ["current_status"]) || ""); }
-        const prev = done.get(r.name as string) as { est?: number; estc?: string } | undefined;
-        let est: number | null = prev && prev.estc === courier && Number(prev.est) > 0 ? Number(prev.est) : null;
+        const prev = done.get(r.name as string) as { est?: number; estc?: string; estv?: string } | undefined;
+        let est: number | null = prev && prev.estc === courier && prev.estv === "2" && Number(prev.est) > 0 ? Number(prev.est) : null;
+        const gws = ((r.data as { paymentGatewayNames?: string[] })?.paymentGatewayNames || []);
+        const codHint = gws.some((g) => /cash on delivery|\bcod\b/i.test(g));
         if (!charge && est == null && courier) { const od = r.data as { totalPriceSet?: { shopMoney?: { amount?: string } }; subtotalPriceSet?: { shopMoney?: { amount?: string } } };
-          est = await estimate(d as Record<string, unknown>, courier, Number(od?.subtotalPriceSet?.shopMoney?.amount) || 0); if (est) estimated++; }
+          est = await estimate(d as Record<string, unknown>, courier, Number(od?.subtotalPriceSet?.shopMoney?.amount) || 0, codHint); if (est) estimated++; }
         ships.push({
           ref: r.name,
           status: track || String(pick(d, ["shipment_status"]) || pick(d, ["current_status"]) || pick(d, ["order_status", "status"]) || ""),
           awb,
           charge,
-          data: { ...(d as Record<string, unknown>), courier, est, est_courier: courier },
+          data: { ...(d as Record<string, unknown>), courier, est, est_courier: courier, est_v: "2" },
           synced_at: new Date().toISOString(),
         });
       }
