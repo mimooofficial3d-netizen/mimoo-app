@@ -763,10 +763,13 @@ function packDiff(li){
 // A guardian bell added to a mimoo product (e.g. HisRide "Silver bell") is Avara's: mimoo keeps only the price of the no-bell version.
 function isBellAddon(li){return /\b(bronze|silver|gold(en)?)\s+bell\b/i.test(String(li.variantTitle||''))&&!/no bell/i.test(String(li.variantTitle||''))}
 function bellBase(li){const p=(S.products||[]).find(x=>tail(x.id)===tail(li.product&&li.product.id));return num(p&&p.priceRangeV2&&p.priceRangeV2.minVariantPrice.amount)}
-function mimooValue(li){if(!isPackLine(li)){const v=lineNet(li);if(!isBellAddon(li))return v;
-    const price=num(li.variant&&li.variant.price)||num(li.originalTotalSet&&li.originalTotalSet.shopMoney.amount)/(num(li.quantity)||1),base=bellBase(li);
-    return price&&base?v*Math.min(1,base/price):v}const {price,diff}=packDiff(li);return price?lineNet(li)*diff/price:0}
-function itemName(li){if(!isPackLine(li))return short(li.title)+(isBellAddon(li)?' (bell is avara’s)':'');const col=(String(li.variantTitle||'').match(/gold(en)?|silver|bronze/i)||[])[0];return '3D box · '+short(li.title)+(col?' ('+col.toLowerCase()+')':'')}
+// A gift box option on a mimoo product (e.g. HeartBook "With gift box (+₹100)") is Avara's box, so its extra price is Avara's.
+function giftAddon(li){const t=String(li.variantTitle||'');if(!/with\s+gift\s*box/i.test(t)||/no\s+gift\s*box|without\s+gift\s*box/i.test(t))return 0;const m=t.match(/\+\s*₹?\s*(\d+)/);return m?num(m[1]):100}
+function mimooValue(li){if(!isPackLine(li)){const v=lineNet(li),gift=giftAddon(li);if(!isBellAddon(li)&&!gift)return v;
+    const price=num(li.variant&&li.variant.price)||num(li.originalTotalSet&&li.originalTotalSet.shopMoney.amount)/(num(li.quantity)||1);if(!price)return v;
+    let keep=price;if(isBellAddon(li)){const base=bellBase(li);if(base)keep=Math.min(keep,base)}if(gift)keep=Math.max(0,keep-gift);
+    return v*Math.min(1,keep/price)}const {price,diff}=packDiff(li);return price?lineNet(li)*diff/price:0}
+function itemName(li){if(!isPackLine(li))return short(li.title)+(isBellAddon(li)?' (bell is avara’s)':'')+(giftAddon(li)?' (gift box is avara’s)':'');const col=(String(li.variantTitle||'').match(/gold(en)?|silver|bronze/i)||[])[0];return '3D box · '+short(li.title)+(col?' ('+col.toLowerCase()+')':'')}
 function lineNet(li){
   const m=x=>num(x&&x.shopMoney&&x.shopMoney.amount);
   const alloc=(li.discountAllocations||[]).reduce((a,d)=>a+m(d.allocatedAmountSet),0);
