@@ -737,6 +737,8 @@ $('#flog').addEventListener('submit',async e=>{e.preventDefault();const d=formDa
 /* ---------- didi payments ---------- */
 let dfilter='due';
 const isPartialCod=o=>{const g=o.paymentGatewayNames||[];return g.some(x=>/cash on delivery|\bcod\b/i.test(x))&&g.some(x=>!/cash on delivery|\bcod\b/i.test(x))};
+// An order typed into Shopify by hand (e.g. a WhatsApp order as a draft order): no online gateway, so no Shopify or Razorpay fee.
+const isManualOrder=o=>{const g=o.paymentGatewayNames||[];return !g.length||g.every(x=>!/razorpay|shopify payments|paypal|stripe|payu|cashfree|phonepe|paytm|cash on delivery|\bcod\b/i.test(x))};
 const isPrepaid=o=>{const g=o.paymentGatewayNames||[];return g.length>0&&!g.some(x=>/cash on delivery|\bcod\b/i.test(x))};
 function shipKey(id){const m=String(id||'').match(/XT(\d+)$/);return m?'#'+m[1]:null}
 // Price history: each change applies to orders placed from that moment on; older orders keep their old price.
@@ -799,7 +801,7 @@ function didiRows(){
     const retail=mim.filter(li=>!isPackLine(li)).reduce((a,li)=>a+mimooValue(li),0),wholesale=items-retail;
     const sub=num(o.subtotalPriceSet&&o.subtotalPriceSet.shopMoney.amount)||items;
     const share=sub?Math.min(1,items/sub):1,boxShare=sub?Math.min(1,retail/sub):1;
-    const pre=isPrepaid(o),partial=isPartialCod(o),adv=partial?num(st().codAdv||99):0;
+    const manual=isManualOrder(o),pre=isPrepaid(o)||(manual&&o.displayFinancialStatus==='PAID'),partial=isPartialCod(o),adv=partial?num(st().codAdv||99):0;
     // full cod: the cod fee the customer pays (shown as shipping) stays with avara.
     // partial cod: the customer pays an advance online and the rest on delivery; mimoo gets its share of the shipping
     // the customer paid, and of the advance if the parcel comes back, minus shopify + razorpay fees on its share of the advance.
@@ -808,7 +810,7 @@ function didiRows(){
     const rto=/RTO/.test(st0),delivered=/DELIVERED/.test(st0)&&!rto,cancelled=!!o.cancelledAt||/CANCEL/.test(st0)||myCancel;
     const earned=!cancelled&&(pre||delivered||o.displayFinancialStatus==='PAID');
     const sale=cancelled?0:rto&&!pre?adv*share:items+custShip;
-    const feeBase=pre?sale:partial&&!cancelled?adv*share:0;
+    const feeBase=manual?0:pre?sale:partial&&!cancelled?adv*share:0;
     const shopFee=feeBase?feeBase*num(s.shopPct)/100*g:0,rzp=feeBase?feeBase*num(s.rzpPct)/100*g:0;
     const shipped=!!sh.awb||charge>0||o.displayFulfillmentStatus==='FULFILLED';
     // Flip boxes have their own photo price; every other product uses the normal one.
@@ -827,7 +829,7 @@ function didiRows(){
     const settled=!!S.settle[tail(o.id)];
     let state=settled?'done':cancelled&&!charge?'void':(cancelled||rto)&&charge&&!wsOnly?'due':shipped&&earned&&(known||wsOnly)?'due':'pend';
     let label=settled?'settled':rto?'rto':cancelled?'cancelled':!shipped?'not shipped':!earned?'cod in transit':!known&&!wsOnly?'add shipping':'due';
-    out.push({payLabel:partial?'partial cod':'',partial,cancelled,myCancel,wsOnly,wholesale,mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>itemName(li)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
+    out.push({manual,payLabel:manual?'manual (no fees)':partial?'partial cod':'',partial,cancelled,myCancel,wsOnly,wholesale,mim,city:(o.shippingAddress&&o.shippingAddress.city)||'',mixed,share,mCharge,pRate,est,courier:sh.courier||'',known,fixed,o,id:tail(o.id),pre,photos,extras,items:mim.map(li=>itemName(li)+(li.quantity>1?' ×'+li.quantity:'')).join(', '),sale,shopFee,rzp,charge,net,state,label,rto,shipStatus:st0,shipped});
   }
   // Orders taken on WhatsApp / Instagram DM. Avara pays their shipping, box and photos.
   // If the customer paid Avara, mimoo is owed the sale minus those costs; if they paid mimoo, mimoo owes Avara the costs.
@@ -871,7 +873,7 @@ let mview=(()=>{try{return localStorage.getItem('mimoo-mview')||'table'}catch(_)
 // a narrow table for phones: one row per order, short item names, the order column stays put while you scroll
 function mrow(r,settle){const cls={due:'due',pend:'pend',done:'done',void:'rto'};
   const nm=String(r.items).replace(/\b(mini photo book keychain|photo keychain|keychain|desk toy)\b/ig,'').replace(/\s+/g,' ').trim();
-  return `<tr${r.cancelled?' style="opacity:.6"':''}><td class="o"><b>${esc(r.o.name)}</b><div class="mc-m">${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))} · ${r.dm?'dm':r.pre?'pre':r.partial?'part cod':'cod'}</div><span class="st ${r.rto?'rto':cls[r.state]}">${esc(r.label)}</span></td>
+  return `<tr${r.cancelled?' style="opacity:.6"':''}><td class="o"><b>${esc(r.o.name)}</b><div class="mc-m">${esc(new Date(r.o.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))} · ${r.dm?'dm':r.manual?'manual':r.pre?'pre':r.partial?'part cod':'cod'}</div><span class="st ${r.rto?'rto':cls[r.state]}">${esc(r.label)}</span></td>
    <td class="i">${esc(nm)}</td><td class="n"><b class="${r.net<0?'neg':''}">${inr2(r.net)}</b></td>${settle?`<td><input type="checkbox" data-settle="${esc(r.id)}" data-name="${esc(r.o.name)}" data-net="${r.net.toFixed(2)}"${r.state==='done'?' checked':''} aria-label="avara paid ${esc(r.o.name)}"></td>`:''}<td class="n">${r.saleNote?'—':inr2(r.sale)}</td><td class="n">${r.shopFee+r.rzp?'−'+inr2(r.shopFee+r.rzp):'—'}</td>
    <td class="n">${r.wsOnly?'—':`<input class="ship-in${r.known?'':' need'}" type="number" min="0" step="0.01" inputmode="decimal" value="${r.known?esc(Math.round(r.charge*100)/100):''}" placeholder="?" ${r.dm?`data-dmship="${esc(r.dmId)}"`:`data-shipfix="${esc(r.id)}" data-name="${esc(r.o.name)}"`} aria-label="shipmozo charge for ${esc(r.o.name)}">${r.mixed&&r.known?`<div class="mc-m">${Math.round(r.share*100)}%</div>`:''}`}</td>
    <td class="n">${r.extras?'−'+inr2(r.extras):'—'}</td>
