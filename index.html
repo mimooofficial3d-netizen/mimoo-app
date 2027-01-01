@@ -780,10 +780,18 @@ function lineNet(li){
 }
 // Photos the customer uploaded; if none came with the order, use the count in the product name ("24-Photo Flip Box").
 function photosOf(li){
-  const up=(li.customAttributes||[]).filter(x=>/^https:\/\//.test(x.value)).length;
+  const attrs=li.customAttributes||[];
+  const up=attrs.filter(x=>/^https:\/\//.test(x.value)).length;
   if(up)return up;
-  const m=String(li.title||'').match(/(\d+)\s*-?\s*photos?\b/i);
-  return m?num(m[1]):0;
+  // photos sent on WhatsApp instead of uploaded: Shopify keeps a note like "To send on WhatsApp: 6 photos"
+  for(const a of attrs){const m=String(a.value||'').match(/(\d+)\s*photos?\b/i);if(m)return num(m[1])}
+  const vt=String(li.variantTitle||'');
+  if(/without\s+photos?/i.test(vt))return 0;
+  let m=vt.match(/(\d+)\s*photos?\b/i);if(m)return num(m[1]);
+  m=String(li.title||'').match(/(\d+)\s*-?\s*(?:custom\s+)?photos?\b/i);
+  if(!m)return 0;
+  // a matching pair is two books, so twice the photos
+  return num(m[1])*(/matching\s+pair|\bpair\b/i.test(vt)?2:1);
 }
 function didiRows(){
   const s=st(),out=[],g=1+num(s.gst)/100;
