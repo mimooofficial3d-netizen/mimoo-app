@@ -459,7 +459,7 @@ html[data-theme=dark] #v-insights{--s1:#2FA89B;--s2:#E57C30;--s3:#6C8BFF;--s4:#F
 </style>
 <section class="band view" id="v-insights" style="padding-top:12px"><div class="wrap">
   <div class="qhead"><h2 id="ihead">how mimoo is doing</h2></div>
-  <div class="dbar" id="irange"><button class="chip" data-ir="7">7 days</button><button class="chip" data-ir="30">30 days</button><button class="chip" data-ir="all" aria-pressed="true">all time</button></div>
+  <div class="dbar" id="irange"><button class="chip" data-ir="month" aria-pressed="true">this month</button><button class="chip" data-ir="prev">last month</button><button class="chip" data-ir="7">7 days</button><button class="chip" data-ir="30">30 days</button><button class="chip" data-ir="all">all time</button></div>
   <div class="ikpi" id="ikpi"></div>
   <div class="igrid">
     <div class="panel" style="grid-column:1/-1"><h3>sales by day</h3><div class="muted">mimoo item sales each day, shopify and dm orders together. hover a bar for the day.</div><div class="ibars" id="iday" role="img" aria-label="sales by day"></div><div class="ixl" id="idayx"></div>
@@ -986,7 +986,13 @@ document.addEventListener('click',e=>{const m=e.target.closest('[data-xm]');if(m
 setTimeout(xReset,0);
 
 /* ---------- insights ---------- */
-let irange='all';
+let irange='month';
+// the start and end (ms) of the picked period; months follow the calendar in local time
+function irangeBounds(){const now=new Date(),end=now.getTime()+864e5;
+  if(irange==='month')return [new Date(now.getFullYear(),now.getMonth(),1).getTime(),end];
+  if(irange==='prev')return [new Date(now.getFullYear(),now.getMonth()-1,1).getTime(),new Date(now.getFullYear(),now.getMonth(),1).getTime()];
+  if(irange==='all')return [0,end];
+  return [now.getTime()-num(irange)*864e5,end];}
 // Cost to make one piece of a product line: filament, power, magnets, other (from costs & profit).
 function matCost(li){
   let p=null;
@@ -1004,15 +1010,15 @@ function makeCost(li){
 }
 function renderInsights(){
   if(!$('#v-insights'))return;
-  const now=Date.now(),cut=irange==='all'?0:now-num(irange)*864e5;
-  const rows=didiRows().filter(r=>new Date(r.o.createdAt).getTime()>=cut&&!/cancel/i.test(r.label));
+  const [cut,cutEnd]=irangeBounds();
+  const rows=didiRows().filter(r=>{const t=new Date(r.o.createdAt).getTime();return t>=cut&&t<cutEnd&&!/cancel/i.test(r.label)});
   document.querySelectorAll('[data-ir]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ir===irange)));
   const sum=k=>rows.reduce((a,r)=>a+num(r[k]),0);
   const sales=rows.reduce((a,r)=>a+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale),0);
   const fees=sum('shopFee')+sum('rzp'),ship=sum('mCharge'),extras=sum('extras');
   let make=0,missing=0;for(const r of rows)for(const li of r.mim||[]){const c=makeCost(li);if(c==null)missing++;else make+=c}
   const earn=sales-fees-ship-extras,profit=earn-make;
-  const myX=expensesIn(cut,now+864e5).filter(x=>x.paidBy!=='avara');
+  const myX=expensesIn(cut,cutEnd).filter(x=>x.paidBy!=='avara');
   const xsum=k=>myX.filter(x=>xKind(x)===k).reduce((a,x)=>a+num(x.amount),0);
   const xps=xsum('opex'),capex=xsum('capex'),matBought=xsum('materials');
   // materials that went into sold pieces (filament + magnets from costs & profit)
@@ -1031,7 +1037,7 @@ function renderInsights(){
   // sales by day
   const days={};for(const r of rows){const d=new Date(r.o.createdAt);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');days[k]=(days[k]||0)+(r.saleNote?num(String(r.saleNote).replace(/[^0-9.]/g,'')):r.sale)}
   const keys=Object.keys(days).sort();let list=[];
-  if(keys.length){const start=new Date(keys[0]+'T12:00:00'),end=new Date();for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');list.push([k,days[k]||0])}}
+  if(keys.length){const start=new Date(irange==='month'||irange==='prev'?cut+432e5:new Date(keys[0]+'T12:00:00').getTime()),end=new Date(Math.min(Date.now(),cutEnd-1));for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');list.push([k,days[k]||0])}}
   const mx=Math.max(1,...list.map(x=>x[1]));
   const lab=k=>new Date(k+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
   $('#iday').innerHTML=list.map(([k,v])=>`<i class="${v?'':'zero'}" style="height:${Math.max(1,v/mx*100)}%" data-tip="${esc(lab(k))}: ${esc(inr(v))}"></i>`).join('')||'<div class="empty">no orders in this range.</div>';
